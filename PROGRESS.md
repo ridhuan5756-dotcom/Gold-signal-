@@ -29,3 +29,11 @@ small by design (27 combos) to limit selection luck - widen only with more data.
 reports state whether news was applied. 53 tests (offline: real feed snapshot in `tests/fixtures`, network mocked).
 **Verified live:** feed reachable from this environment; Core PPI blackout detected at the right UTC time.
 **Caveats:** unofficial feed, current week only, no history (backtests need a CSV); weekly claims intentionally not blocking.
+
+## Session 4 - signal cancel
+**Done:** `python main.py signals` (list open) and `python main.py cancel <id|prefix> --reason "..." [--no-notify]`
+(`gbi/signal_engine/admin.py`). Appends a CANCELLED event only - the signal row and earlier events are untouched (DB triggers still
+enforce this); sends the standard cancellation Telegram notice unless `--no-notify`; cancelled signals get no outcome row so they never
+count as wins/losses; the dashboard shows the cancelled count. 61 tests.
+**Refusals (exit code 2):** missing reason, id < 4 hex chars or with wildcards, unknown/ambiguous prefix, signal already closed (TP2/SL/CANCELLED/EXPIRED/TIME).
+**Note:** cancelling after TP1 is allowed but flagged in the event note; the remaining position's result is not recorded.

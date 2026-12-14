@@ -11,6 +11,8 @@ python main.py compare --csv data/xauusd_m5.csv    # real research run (CSV: tim
 cp .env.example .env                               # Telegram token/chat (optional)
 python main.py walkforward --model A_BBMA --style INTRADAY --csv data/xauusd_m5.csv  # walk-forward re-optimisation report
 python main.py scan --loop                         # live, read-only MT5 data (Windows) ; --csv for replay
+python main.py signals                              # list open signals
+python main.py cancel <id> --reason "news risk"     # withdraw an open signal (history preserved)
 python main.py dashboard | summary --period daily [--send]
 ```
 News: live economic-calendar blackout (docs/NEWS_FILTER.md). Config: `config/default.toml` (all strategy/risk/cost parameters). Docs: BLUEPRINT.md, docs/BBMA_RULES.md, docs/SMC_RULES.md,

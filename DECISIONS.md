@@ -24,6 +24,8 @@
 | D20 | FairEconomy weekly JSON as live provider; cache + 2h refresh; stale (48h)/out-of-coverage => INACTIVE | only no-key source reachable; unofficial so every failure mode degrades to an honest INACTIVE |
 | D21 | Block USD >= high, plus medium only with keyword; "Unemployment Claims" excluded | broad keyword would block every Thursday |
 | D22 | Backtests are news-blind unless `--news-csv` supplied; reports say so | feed has no history |
+| D23 | Cancel = appended event; reason mandatory; closed signals cannot be cancelled; no outcome recorded | preserves immutable history; cancelled != loss |
+| D24 | Cancellation notice is sent by default (opt-out `--no-notify`) | subscribers holding the trade must learn it was withdrawn |
 
 ## Decisions that need the OWNER
 1. Confirm/choose the BBMA variant (MA types, Reentry meaning, MHV/CSAK meaning, Zero Loss) - docs/BBMA_RULES.md.
