@@ -1,0 +1,21 @@
+# OWNER BRIEF (plain language)
+**What exists:** a signal-only gold bot. It reads closed candles, finds BBMA / SMC setups, applies risk rules, stores every
+signal permanently, explains it, and can send it to Telegram. It **cannot place trades** - there is no trading code in it,
+and an automated test checks that.
+
+**The three strategies** are built separately so they can be compared fairly: A = BBMA only, B = BBMA with SMC as a
+filter, C = SMC only. Same data, same costs, same rules, results judged on data the system never tuned on.
+
+**What I can honestly tell you today:** nothing about which one is best. I had no real gold data here. On random
+(synthetic) data none of the models has an edge - which is the correct answer and proves the report does not flatter
+strategies. The report will say "NO MODEL RECOMMENDED" until a model shows a statistically significant profit after costs.
+
+**What I need from you**
+1. Real XAUUSD M5 history (CSV: `time,open,high,low,close,volume`, UTC; 2+ years) - then run
+   `python main.py compare --csv yourfile.csv`.
+2. Confirm your BBMA version (docs/BBMA_RULES.md lists 4 places where teachers differ - I did not guess silently).
+3. A Telegram bot token + chat id in `.env` (never share them in chat) and, for live use, MetaTrader 5 on Windows (no login/password is ever asked).
+4. A news calendar CSV, otherwise every signal is labelled "NEWS FILTER INACTIVE".
+
+**Commands:** `python main.py compare|backtest|scan|dashboard|summary|init-db` - see README.
+**Decision rights:** you choose the final strategy; the system only recommends from evidence and never changes live settings itself.

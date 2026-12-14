@@ -1,0 +1,21 @@
+# ROADMAP
+## V1 - functional signal bot  (code complete, awaiting real-data validation)
+- [x] MT5 read-only source, CSV source, synthetic generator
+- [x] BBMA indicators + setups (extreme, mhv, reentry, momentum; csak event)
+- [x] Multi-timeframe bias, levels (entry/SL/TP1/TP2/RR), confidence + grades
+- [x] SQLite immutable signal history + events + outcomes
+- [x] Telegram format, events (TP/SL/cancel/update/expiry), daily/weekly summaries (CLI)
+- [x] Text dashboard
+- [ ] Live run on a Windows MT5 terminal (cannot be tested in the Linux sandbox)
+## V2 - intelligence & filtering
+- [x] Market-structure engine, Model B/C, risk gate, news filter framework, AI analyst (rule-based + optional LLM)
+- [x] Backtester, metrics, bootstrap significance, cost sensitivity
+- [ ] Real economic-calendar provider
+- [ ] Signal-cancel command & manual update CLI
+- [ ] Spread from historical bid/ask instead of constant
+## V3 - research
+- [x] Train/val/test with purging, walk-forward windows, comparison report, optimiser harness, promotion gate
+- [ ] Walk-forward *re-optimisation* loop (windows exist; per-window parameter selection not wired)
+- [ ] Regime-conditional parameter sets
+- [ ] Scheduled research job + continuous live-vs-backtest drift monitor
+## Later: PostgreSQL, web dashboard, TP-management variants (BE after TP1 / Zero Loss), Model variants per BBMA teacher.

@@ -1,0 +1,27 @@
+# DECISIONS (ADR log)
+
+| # | Decision | Reason / consequence |
+|---|---|---|
+| D1 | Code under package `gbi/` | avoids shadowing `telegram`, `data`, `config` |
+| D2 | Decide on closed bar, fill at next open, costs on every trade | no look-ahead; identical for all models |
+| D3 | One open trade per model x style; entry missed if fill breaks SL or RR<2 | realistic, avoids overlapping-outcome bias |
+| D4 | SL checked before TP in the same bar | conservative |
+| D5 | Outcome = SL or TP2 (TP1 flagged) | simple, comparable; Zero-Loss/BE management not modelled yet |
+| D6 | Signals immutable via DB triggers; changes = events | owner requirement "never modify silently" |
+| D7 | Consecutive-loss breaker resets next UTC day | first version never reset and locked the system out permanently (found in testing) |
+| D8 | Zero-width BB (flat data) never yields a setup | test with flat prices produced spurious extremes both ways |
+| D9 | MHV implemented as failure-to-re-extreme, volume ignored | tick volume unreliable; name ambiguity flagged |
+| D10 | CSAK = event + optional veto (off); Zero Loss not implemented | no defensible rule; "if applicable" in brief |
+| D11 | Model C TP2 floored at 2R / capped 4R | SMC targets discretionary; floor equals the min-RR rule |
+| D12 | News filter has no bundled provider; reports INACTIVE | avoids fabricating "checked" status |
+| D13 | AI = text only, after the gate | cannot override rules by construction |
+| D14 | Optimiser never reads TEST; promotion is report-only | no automatic strategy deployment |
+| D15 | Bonferroni over model x style cells | 6 comparisons on one dataset |
+| D16 | No credentials of any kind for MT5 (attaches to running terminal) | brief safety rule |
+| D17 | tomllib config + minimal .env loader, no extra deps | small supply-chain surface |
+
+## Decisions that need the OWNER
+1. Confirm/choose the BBMA variant (MA types, Reentry meaning, MHV/CSAK meaning, Zero Loss) - docs/BBMA_RULES.md.
+2. Provide real XAUUSD history (>=2 years M5, ideally broker export) - needed before any conclusion.
+3. Choose an economic-calendar source.
+4. Final strategy selection (after seeing real-data report).
