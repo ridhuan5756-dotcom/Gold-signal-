@@ -54,6 +54,11 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--loop", action="store_true"); sc.add_argument("--interval", type=int, default=30)
     sc.add_argument("--csv", help="replay mode: use a CSV instead of MT5"); sc.add_argument("--csv-tf", default="M5")
     sub.add_parser("dashboard"); sub.add_parser("init-db")
+    sub.add_parser("signals", help="list open (not yet closed) signals")
+    cn = sub.add_parser("cancel", help="cancel an open signal (appends a CANCELLED event; history is never edited)")
+    cn.add_argument("signal_id", help="full id or unique prefix (>=4 hex chars)")
+    cn.add_argument("--reason", required=True, help="why the signal is cancelled (shown to subscribers)")
+    cn.add_argument("--no-notify", action="store_true", help="do not send the Telegram cancellation notice")
     sm = sub.add_parser("summary"); sm.add_argument("--period", choices=["daily", "weekly"], default="daily"); sm.add_argument("--send", action="store_true")
     args = p.parse_args(argv)
 
@@ -63,6 +68,23 @@ def main(argv: list[str] | None = None) -> int:
     from gbi.database.db import Database
     if args.cmd == "init-db":
         Database(cfg.db_path); print(f"database ready: {cfg.db_path}"); return 0
+    if args.cmd == "signals":
+        from gbi.signal_engine.admin import list_open
+        lines = list_open(Database(cfg.db_path))
+        print("\n".join(lines) if lines else "no open signals")
+        return 0
+    if args.cmd == "cancel":
+        from gbi.signal_engine.admin import SignalAdminError, cancel_signal
+        from gbi.telegram.notifier import TelegramNotifier
+        notifier = TelegramNotifier()
+        try:
+            res = cancel_signal(Database(cfg.db_path), notifier, args.signal_id, args.reason, notify=not args.no_notify)
+        except SignalAdminError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        sent = "Telegram notice sent" if res.notified else ("notice not sent (no Telegram configured)" if not args.no_notify else "notice skipped")
+        print(f"cancelled {res.signal_id}: {res.summary}; {sent}")
+        return 0
     if args.cmd == "dashboard":
         from gbi.monitoring.dashboard import render_dashboard
         print(render_dashboard(Database(cfg.db_path))); return 0

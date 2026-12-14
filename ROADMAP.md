@@ -11,7 +11,8 @@
 - [x] Market-structure engine, Model B/C, risk gate, news filter framework, AI analyst (rule-based + optional LLM)
 - [x] Backtester, metrics, bootstrap significance, cost sensitivity
 - [x] Real economic-calendar provider (FairEconomy weekly feed + cache + staleness/coverage handling; historical CSV for backtests) - see docs/NEWS_FILTER.md
-- [ ] Signal-cancel command & manual update CLI
+- [x] Signal-cancel command (`main.py cancel`, `main.py signals`)
+- [ ] Manual signal-update command (cancel is done; update still open)
 - [ ] Spread from historical bid/ask instead of constant
 ## V3 - research
 - [x] Train/val/test with purging, walk-forward windows, comparison report, optimiser harness, promotion gate
