@@ -1,11 +1,12 @@
 """The live scanner must resolve and gate signals the same way the backtester does."""
+import os
 import sys
 import types
 
 import pandas as pd
 import pytest
 
-from gbi.config.settings import load_config
+from gbi.config.settings import load_config, load_env_file
 from gbi.core import Direction, Signal, Style, Timeframe, grade_for
 from gbi.data.sources import DataSource, MT5Source, resample_ohlcv, server_to_utc
 from gbi.database.db import Database
@@ -161,3 +162,27 @@ def test_resample_keeps_mid_series_bars_with_a_market_break():
     h4 = resample_ohlcv(df.iloc[1:], Timeframe.H4)  # data starts mid-bucket
     assert list(h4.index.hour) == [4, 8]
     assert list(resample_ohlcv(df.iloc[:-1], Timeframe.H4).index.hour) == [0, 4]  # last one still forming
+
+
+def test_stale_candles_produce_no_new_signal_live(m5):
+    db = Database()
+    sc = make_scanner(db, Replay(m5, 3000), **OPEN_GATE)
+    sc.stale_after_bars, sc.strategies = 3, {"A_BBMA": AlwaysSignal()}
+    assert any("stale" in l for l in sc.run_once())
+    assert db.con.execute("SELECT COUNT(*) FROM signals").fetchone()[0] == 0
+
+
+def test_paper_banner_is_shown_on_signals():
+    n = TelegramNotifier(sender=None, banner="TEST <ONLY>")
+    n.signal(make_signal())
+    assert n.outbox[0].startswith("<b>TEST &lt;ONLY&gt;</b>")
+
+
+def test_env_value_filled_in_later_is_picked_up(tmp_path, monkeypatch):
+    monkeypatch.delenv("GBI_X", raising=False)
+    env = tmp_path / ".env"
+    env.write_text("GBI_X=\n")
+    load_env_file(env)
+    env.write_text("GBI_X=later\n")
+    load_env_file(env)
+    assert os.environ.pop("GBI_X") == "later"

@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from gbi.config.settings import LevelsConfig
+from gbi.config.settings import CostConfig, LevelsConfig
 from gbi.core import Direction
+from gbi.signal_engine.lifecycle import fill_entry
 
 
 @dataclass(frozen=True)
@@ -16,13 +17,19 @@ class Levels:
     rr: float
 
 
+def entry_cost(direction: Direction, costs: CostConfig) -> float:
+    """How much worse than the signal price the expected fill is."""
+    return abs(fill_entry(direction, 0.0, costs))
+
+
 def compute_levels(direction: Direction, entry: float, extreme: float, atr: float, tp1_struct: float | None,
                    tp2_struct: float | None, cfg: LevelsConfig, rr_floor: bool = False,
-                   max_rr: float = 4.0) -> tuple[Levels | None, str]:
+                   max_rr: float = 4.0, cost: float = 0.0) -> tuple[Levels | None, str]:
     """`extreme` = protective reference (highest high for SELL / lowest low for BUY).
 
     Returns (Levels, "") or (None, reason). TP2 is structural; when `rr_floor` is True it is
     pushed out to at least `min_rr` and capped at `max_rr`; otherwise RR<min_rr is rejected.
+    The floor still holds after paying `cost` on entry, or the fill check would discard the signal.
     """
     s = direction.sign
     if not atr or atr != atr or atr <= 0:
@@ -39,7 +46,7 @@ def compute_levels(direction: Direction, entry: float, extreme: float, atr: floa
         t2 = tp2_struct
     if rr_floor:
         dist = abs(t2 - entry) if t2 is not None else 0.0
-        dist = min(max(dist, cfg.min_rr * risk), max_rr * risk)
+        dist = min(max(dist, cfg.min_rr * risk + (cfg.min_rr + 1) * cost), max_rr * risk)
         t2 = entry + s * dist
     if t2 is None:
         return None, "no structural target on profit side"

@@ -28,10 +28,12 @@ log = logging.getLogger("gbi.scanner")
 
 class Scanner:
     def __init__(self, app: AppConfig, source: DataSource, db: Database, notifier: TelegramNotifier,
-                 news: NewsFilter, analyst=None, bars: int = 1500):
+                 news: NewsFilter, analyst=None, bars: int = 1500,
+                 stale_after_bars: int | None = None):
         self.app, self.source, self.db, self.notifier, self.news = app, source, db, notifier, news
         self.analyst = analyst or RuleBasedAnalyst()
         self.bars = bars
+        self.stale_after_bars = stale_after_bars  # live only: no new signals from old candles
         self.strategies: dict[str, Strategy] = {m: build_strategy(m, app) for m in app.enabled_models}
         self._last_bar: dict[Style, pd.Timestamp] = {}
 
@@ -49,6 +51,9 @@ class Scanner:
             if self._last_bar.get(style.style) == last_open:
                 continue  # already evaluated this closed bar
             self._last_bar[style.style] = last_open
+            if self.stale_after_bars and pd.Timestamp.now(tz="UTC") - now > style.base_tf.delta * self.stale_after_bars:
+                lines.append(f"{style_name}: last candle closed {now:%Y-%m-%d %H:%M} UTC - market closed or data stale")
+                continue
             ctx = MarketContext(frames, now, self.source.spread(), self.app.instrument)
             news = self.news.check(now)
             row = ctx.at(style.base_tf)
@@ -124,5 +129,6 @@ class Scanner:
                     time_exit(st, b["close"], self.app.costs)
                     self._event(sid, "TIME", float(st.exit_price), "maximum holding time reached", ts)
                 if st.closed:
-                    self.db.record_outcome(sid, st.exit_reason, float(st.r_multiple()), ts, st.tp1_hit)
+                    self.db.record_outcome(sid, st.exit_reason, float(st.r_multiple()), ts, st.tp1_hit,
+                                           float(st.entry), float(st.exit_price))
                     break

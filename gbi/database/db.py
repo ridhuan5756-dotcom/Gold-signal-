@@ -33,6 +33,9 @@ CREATE TABLE IF NOT EXISTS signal_events(
 CREATE TABLE IF NOT EXISTS signal_outcomes(
   signal_id TEXT PRIMARY KEY REFERENCES signals(signal_id), result TEXT NOT NULL, r_multiple REAL,
   closed_at TEXT NOT NULL, tp1_hit INTEGER);
+CREATE TABLE IF NOT EXISTS trade_results(
+  signal_id TEXT PRIMARY KEY REFERENCES signals(signal_id), fill_price REAL NOT NULL, exit_price REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS reports_sent(kind TEXT, period TEXT, PRIMARY KEY(kind, period));
 CREATE TABLE IF NOT EXISTS strategy_params(
   version TEXT PRIMARY KEY, params_json TEXT NOT NULL, created_at TEXT NOT NULL, approved_by TEXT);
 CREATE TABLE IF NOT EXISTS backtest_runs(
@@ -103,9 +106,27 @@ class Database:
         if commit:
             self.con.commit()
 
-    def record_outcome(self, signal_id: str, result: str, r: float, closed_at: pd.Timestamp, tp1_hit: bool) -> None:
+    def record_outcome(self, signal_id: str, result: str, r: float, closed_at: pd.Timestamp, tp1_hit: bool,
+                       fill_price: float | None = None, exit_price: float | None = None) -> None:
+        if fill_price is not None and exit_price is not None:
+            self.con.execute("INSERT OR IGNORE INTO trade_results VALUES(?,?,?)", (signal_id, fill_price, exit_price))
         self.con.execute("INSERT OR IGNORE INTO signal_outcomes VALUES(?,?,?,?,?)",
                          (signal_id, result, r, closed_at.isoformat(), int(tp1_hit)))
+        self.con.commit()
+
+    def journal_rows(self) -> list[sqlite3.Row]:
+        """Every signal with its result, if it has one."""
+        return self.con.execute(
+            """SELECT s.*, o.result, o.r_multiple, o.closed_at, t.fill_price, t.exit_price,
+                      EXISTS(SELECT 1 FROM signal_events e WHERE e.signal_id=s.signal_id AND e.event='CANCELLED') AS cancelled
+               FROM signals s LEFT JOIN signal_outcomes o USING(signal_id) LEFT JOIN trade_results t USING(signal_id)
+               ORDER BY s.created_at""").fetchall()
+
+    def last_report(self, kind: str) -> str | None:
+        return self.con.execute("SELECT MAX(period) FROM reports_sent WHERE kind=?", (kind,)).fetchone()[0]
+
+    def mark_report(self, kind: str, period: str) -> None:
+        self.con.execute("INSERT OR IGNORE INTO reports_sent VALUES(?,?)", (kind, period))
         self.con.commit()
 
     def open_signals(self) -> list[sqlite3.Row]:

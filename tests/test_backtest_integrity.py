@@ -30,7 +30,7 @@ def test_sell_uses_ask_for_exit_and_costs_reduce_r():
     assert buy == pytest.approx(100.35)
 
 
-@pytest.mark.parametrize("model", ["A_BBMA", "B_HYBRID", "C_SMC"])
+@pytest.mark.parametrize("model", ["A_BBMA", "B_HYBRID", "C_SMC", "D_ASIA", "E_PULLBACK", "F_SWEEP"])
 def test_signals_do_not_depend_on_future_bars(model, raw, cfg):
     """Signal at time t must be identical whether or not bars after t exist."""
     style = resolve_style(cfg, Style.SCALPING)

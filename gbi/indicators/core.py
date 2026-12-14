@@ -70,6 +70,7 @@ def compute_indicators(df: pd.DataFrame, cfg: BBMAConfig) -> pd.DataFrame:
     d["ma10h"] = moving_average(d["high"], cfg.ma_slow_period, cfg.ma_slow_type)
     d["ma10l"] = moving_average(d["low"], cfg.ma_slow_period, cfg.ma_slow_type)
     d["ma50"] = moving_average(price, cfg.ma50_period, cfg.ma50_type)
+    d["ema20"] = ema(price, 20)
     d["atr"] = atr(d, cfg.atr_period)
     width = d["bb_up"] - d["bb_lo"]
     d["bb_width"] = width

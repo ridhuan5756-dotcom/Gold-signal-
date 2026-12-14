@@ -5,7 +5,7 @@ from gbi.core import Direction, Signal, grade_for
 from gbi.indicators.regime import classify_regime
 from gbi.signal_engine.base import ResolvedStyle, Strategy
 from gbi.signal_engine.context import MarketContext
-from gbi.signal_engine.levels import compute_levels
+from gbi.signal_engine.levels import compute_levels, entry_cost
 
 
 class ModelC(Strategy):
@@ -47,7 +47,8 @@ class ModelC(Strategy):
         if htf is not None:
             cand = htf["ms_swing_high"] if s > 0 else htf["ms_swing_low"]
             liq = cand if cand == cand else None
-        levels, why = compute_levels(direction, entry, extreme, atr, None, liq, lv, rr_floor=True, max_rr=cfg.c_max_rr)
+        levels, why = compute_levels(direction, entry, extreme, atr, None, liq, lv, rr_floor=True, max_rr=cfg.c_max_rr,
+                                     cost=entry_cost(direction, self.app.costs))
         if levels is None:
             self.last_reject = f"{direction.value}: {why}"
             return None

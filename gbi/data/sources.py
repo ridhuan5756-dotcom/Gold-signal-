@@ -94,6 +94,7 @@ class MT5Source(DataSource):
             raise RuntimeError(f"MT5 terminal not reachable: {mt5.last_error()}")
         self.symbol = symbol
         self.server_clock = server_clock
+        self._path = terminal_path
         mt5.symbol_select(symbol, True)
         self._tfmap = {
             Timeframe.M1: mt5.TIMEFRAME_M1, Timeframe.M5: mt5.TIMEFRAME_M5,
@@ -116,6 +117,12 @@ class MT5Source(DataSource):
     def spread(self) -> float | None:  # pragma: no cover
         t = self._mt5.symbol_info_tick(self.symbol)
         return float(t.ask - t.bid) if t else None
+
+    def reconnect(self) -> None:  # pragma: no cover
+        """Attach again after the terminal was restarted or lost its connection."""
+        self._mt5.shutdown()
+        self._mt5.initialize(*([self._path] if self._path else []))
+        self._mt5.symbol_select(self.symbol, True)
 
     def close(self) -> None:  # pragma: no cover
         self._mt5.shutdown()

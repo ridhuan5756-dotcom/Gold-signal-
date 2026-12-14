@@ -7,6 +7,7 @@ from gbi.bbma_engine.setups import detect_setups
 from gbi.config.settings import AppConfig
 from gbi.core import Timeframe
 from gbi.indicators.core import compute_indicators
+from gbi.indicators.sessions import add_session_columns
 from gbi.market_structure.analysis import analyze
 from gbi.signal_engine.context import PreparedFrame
 
@@ -15,6 +16,7 @@ def prepare_frame(raw: pd.DataFrame, cfg: AppConfig, tf: Timeframe) -> PreparedF
     d = compute_indicators(raw, cfg.bbma)
     d = detect_setups(d, cfg.bbma)
     d = analyze(d, cfg.smc)
+    d = add_session_columns(d)
     return PreparedFrame(tf, d)
 
 

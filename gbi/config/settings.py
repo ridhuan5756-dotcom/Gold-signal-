@@ -118,6 +118,7 @@ class ResearchConfig:
 class AppConfig:
     instrument: str = "XAUUSD"
     db_path: str = "data/gbi.db"
+    report_timezone: str = "Asia/Kuala_Lumpur"  # clock shown in reports and data/trades.csv
     mt5_server_clock: str = "NY+7"  # MT5 bar times use the broker server clock: "NY+7" or "UTC+<hours>"
     bbma: BBMAConfig = field(default_factory=BBMAConfig)
     smc: SMCConfig = field(default_factory=SMCConfig)
@@ -177,4 +178,6 @@ def load_env_file(path: str | Path = ".env") -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         k, v = line.split("=", 1)
-        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+        v = v.strip().strip('"').strip("'")
+        if v:  # an empty entry stays unset, so filling it in later is picked up on the next load
+            os.environ.setdefault(k.strip(), v)

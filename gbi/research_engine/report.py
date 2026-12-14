@@ -14,7 +14,7 @@ def _f(x, p=2):
 
 
 def render_markdown(c: Comparison, synthetic: bool) -> str:
-    L = ["# Comparative Research Report: Model A (BBMA) vs Model B (BBMA+SMC) vs Model C (SMC)", ""]
+    L = ["# Comparative Research Report: " + " vs ".join(dict.fromkeys(x.model for x in c.cells)), ""]
     if synthetic:
         L += ["> **SYNTHETIC DATA.** This run exercises the pipeline only. Nothing here is evidence about real XAUUSD.", ""]
     L += [f"- Data: {c.data_label}",

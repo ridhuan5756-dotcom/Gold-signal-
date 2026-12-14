@@ -66,8 +66,22 @@ def _http_sender(token: str) -> Sender:
     return send
 
 
+def recent_chats(token: str) -> list[tuple[int, str]]:
+    """(chat id, name) of chats that recently wrote to the bot - to fill in TELEGRAM_CHAT_ID."""
+    with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/getUpdates", timeout=15) as resp:
+        updates = json.loads(resp.read()).get("result", [])
+    chats = {}
+    for u in updates:
+        chat = (u.get("message") or u.get("channel_post") or {}).get("chat")
+        if chat:
+            chats[chat["id"]] = chat.get("title") or chat.get("first_name") or chat.get("username") or "?"
+    return list(chats.items())
+
+
 class TelegramNotifier:
-    def __init__(self, token: str | None = None, chat_id: str | None = None, sender: Sender | None = None):
+    def __init__(self, token: str | None = None, chat_id: str | None = None, sender: Sender | None = None,
+                 banner: str = ""):
+        self.banner = banner  # shown above every signal, e.g. a paper-test warning
         token = token or os.environ.get("TELEGRAM_BOT_TOKEN", "")
         self.chat_id = chat_id or os.environ.get("TELEGRAM_CHAT_ID", "")
         self.sender = sender or (_http_sender(token) if token and self.chat_id else None)
@@ -90,7 +104,8 @@ class TelegramNotifier:
             return False
 
     def signal(self, s: Signal) -> bool:
-        return self.send(format_signal(s))
+        head = f"<b>{html.escape(self.banner)}</b>\n\n" if self.banner else ""
+        return self.send(head + format_signal(s))
 
     def event(self, signal_id: str, event: str, price: float | None, note: str, ts: pd.Timestamp) -> bool:
         return self.send(format_event(signal_id, event, price, note, ts))

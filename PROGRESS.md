@@ -26,3 +26,11 @@ daily market break. Real-data report: `reports/real_xauusd_report.md`.
 **First real-data result (Vantage XAUUSD, run 2026-12-15):** NO MODEL RECOMMENDED for scalping or intraday. Best
 out-of-sample cell was A_BBMA scalping (+0.125R, n=66), not significant and negative in train and validation.
 **Next:** owner confirms BBMA variant (docs/BBMA_RULES.md); any rule change must be re-tested on data not used to pick it.
+
+## Session 3 - candidate strategies (56 tests passing)
+**Fixed:** targets floored at 2R were measured before costs, so most such signals were dropped at entry (Model C: 237 of
+369 on scalping). The floor now holds after spread/slippage; earlier Model C figures are superseded.
+**Added:** D_ASIA (Asian-range breakout), E_PULLBACK (EMA20 pullback with HTF trend), F_SWEEP (previous-day sweep);
+`compare --models`. Not enabled for the live scanner.
+**Result** (`reports/real_xauusd_6models.md`): NO MODEL RECOMMENDED. This data has now been looked at; judge any further
+change on new data (forward record, or older M5 history).
