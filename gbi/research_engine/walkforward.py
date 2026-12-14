@@ -95,7 +95,7 @@ class WalkForwardResult:
 def walk_forward_optimise(raw: dict[Timeframe, pd.DataFrame], app: AppConfig, model: str, style: Style,
                           grid: dict[str, list] | None = None, train: pd.Timedelta | None = None,
                           test: pd.Timedelta | None = None, step: pd.Timedelta | None = None,
-                          min_train_trades: int | None = None) -> WalkForwardResult:
+                          min_train_trades: int | None = None, news=None) -> WalkForwardResult:
     grid = grid or DEFAULT_GRID
     keys = list(grid)
     combos = list(itertools.product(*[grid[k] for k in keys]))
@@ -117,7 +117,7 @@ def walk_forward_optimise(raw: dict[Timeframe, pd.DataFrame], app: AppConfig, mo
     for combo in combos:
         a = apply_params(app, dict(zip(keys, combo)))
         frames = prepare_frames(raw, a)
-        all_trades[combo] = trades_df(run_backtest(build_strategy(model, a), resolve_style(a, style), frames, a))
+        all_trades[combo] = trades_df(run_backtest(build_strategy(model, a), resolve_style(a, style), frames, a, news=news))
 
     res = WalkForwardResult(model, style.value, grid, len(combos))
     chosen_t, default_t = [], []

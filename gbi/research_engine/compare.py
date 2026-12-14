@@ -37,6 +37,15 @@ class Comparison:
     segments: Segments
     cells: list[CellResult] = field(default_factory=list)
     recommendation: dict[str, str] = field(default_factory=dict)
+    news_label: str = "NOT APPLIED (no historical calendar supplied)"
+
+
+def news_label(news) -> str:
+    if news is None or news.calendar is None:
+        return "NOT APPLIED (no historical calendar supplied)"
+    c = news.calendar
+    cov = f"{c.coverage[0]:%Y-%m-%d}..{c.coverage[1]:%Y-%m-%d}" if c.coverage else "unknown"
+    return f"APPLIED from {c.source}; decisions outside its coverage ({cov}) were NOT news-checked"
 
 
 def _frames(raw: dict[Timeframe, pd.DataFrame], app: AppConfig):
@@ -44,17 +53,18 @@ def _frames(raw: dict[Timeframe, pd.DataFrame], app: AppConfig):
 
 
 def run_comparison(raw: dict[Timeframe, pd.DataFrame], app: AppConfig, data_label: str,
-                   cost_multipliers: tuple[float, ...] = (0.0, 1.0, 2.0, 3.0)) -> Comparison:
+                   cost_multipliers: tuple[float, ...] = (0.0, 1.0, 2.0, 3.0), news=None) -> Comparison:
     frames = _frames(raw, app)
     base_idx = frames[Timeframe.parse(app.scalping.base_tf)].df.index
     start, end = base_idx[0], base_idx[-1] + pd.Timedelta(minutes=1)
     seg = chronological_split(start, end, app.research.train_frac, app.research.val_frac)
     cmp = Comparison(data_label, (start, end), seg)
+    cmp.news_label = news_label(news)
     n_tests = len(app.enabled_models) * len(app.enabled_styles)
     for style_name in app.enabled_styles:
         style = resolve_style(app, Style(style_name))
         for model in app.enabled_models:
-            all_t = trades_df(run_backtest(build_strategy(model, app), style, frames, app))
+            all_t = trades_df(run_backtest(build_strategy(model, app), style, frames, app, news=news))
             segs = {k: compute_metrics(select_trades(all_t, getattr(seg, k))) for k in ("train", "val", "test")} if len(all_t) else {k: {"trades": 0} for k in ("train", "val", "test")}
             test_df = select_trades(all_t, seg.test) if len(all_t) else all_t
             boot = bootstrap_expectancy(test_df["r"].to_numpy() if len(test_df) else np.array([]),
@@ -64,7 +74,7 @@ def run_comparison(raw: dict[Timeframe, pd.DataFrame], app: AppConfig, data_labe
                 a2 = copy.deepcopy(app)
                 a2.costs.spread *= mult
                 a2.costs.slippage *= mult
-                t2 = trades_df(run_backtest(build_strategy(model, a2), style, frames, a2))
+                t2 = trades_df(run_backtest(build_strategy(model, a2), style, frames, a2, news=news))
                 tt = select_trades(t2, seg.test) if len(t2) else t2
                 cs[f"x{mult:g}"] = float(tt["r"].mean()) if len(tt) else float("nan")
             wf = _walk_forward(all_t, start, end)

@@ -7,3 +7,4 @@ __pycache__/
 logs/*.log
 data/*.csv
 data/*.db
+data/news_calendar.json

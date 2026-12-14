@@ -51,6 +51,7 @@ class Scanner:
                 continue  # already evaluated this closed bar
             self._last_bar[style.style] = last_open
             ctx = MarketContext(frames, now, self.source.spread(), self.app.instrument)
+            self.news.refresh(now)
             news = self.news.check(now)
             row = ctx.at(style.base_tf)
             for m, strat in self.strategies.items():

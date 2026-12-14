@@ -50,7 +50,7 @@ class Trade:
 
 
 def run_backtest(strategy: Strategy, style: ResolvedStyle, frames: dict[Timeframe, PreparedFrame], app: AppConfig,
-                 start: pd.Timestamp | None = None, end: pd.Timestamp | None = None) -> list[Trade]:
+                 start: pd.Timestamp | None = None, end: pd.Timestamp | None = None, news=None) -> list[Trade]:
     base = frames[style.base_tf]
     idx = base.df.index
     hi, lo, op, cl = (base.arr(k) for k in ("high", "low", "open", "close"))
@@ -62,6 +62,9 @@ def run_backtest(strategy: Strategy, style: ResolvedStyle, frames: dict[Timefram
     while i < n - 1:
         bar_close = idx[i] + style.base_tf.delta
         if (start is not None and bar_close < start) or (end is not None and bar_close > end):
+            i += 1
+            continue
+        if news is not None and news.check(bar_close).blocked:  # historical calendar blackout (if one covers this time)
             i += 1
             continue
         ctx.now = bar_close

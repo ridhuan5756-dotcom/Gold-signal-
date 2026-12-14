@@ -96,12 +96,18 @@ class CostConfig:
 @dataclass
 class NewsConfig:
     enabled: bool = True
-    calendar_path: str = ""
+    provider: str = "none"  # none | faireconomy | csv
+    calendar_path: str = ""  # csv provider
+    cache_path: str = "data/news_calendar.json"
+    refresh_minutes: int = 120  # feed is unofficial and rate-limited: do not poll faster
+    stale_after_hours: int = 48  # older cache => filter reports INACTIVE
     blackout_before_min: int = 30
     blackout_after_min: int = 30
+    min_impact: str = "high"  # low | medium | high : USD events at/above this always block
+    extra_currencies: list[str] = field(default_factory=list)  # e.g. ["EUR"] to also respect EUR events
+    # Medium-impact USD events whose title contains one of these also block (Fed/inflation/jobs/GDP).
     keywords: list[str] = field(default_factory=lambda: [
-        "CPI", "PCE", "NFP", "Non-Farm", "FOMC", "Fed", "Federal Reserve", "Powell",
-        "Unemployment", "GDP", "Interest Rate"])
+        "CPI", "PCE", "NFP", "Non-Farm", "FOMC", "Federal Funds", "Fed Chair", "Powell", "Unemployment Rate", "GDP"])
 
 
 @dataclass

@@ -21,9 +21,12 @@
 | D17 | tomllib config + minimal .env loader, no extra deps | small supply-chain surface |
 | D18 | Walk-forward selection score = mean R - 1 SE with min-trade floor; ties/thin windows keep defaults | stops tiny-sample combos winning; 'no change' is the default action |
 | D19 | WF verdict flags when re-optimisation does not beat fixed defaults OOS | optimisation must earn its complexity |
+| D20 | FairEconomy weekly JSON as live provider; cache + 2h refresh; stale (48h)/out-of-coverage => INACTIVE | only no-key source reachable; unofficial so every failure mode degrades to an honest INACTIVE |
+| D21 | Block USD >= high, plus medium only with keyword; "Unemployment Claims" excluded | broad keyword would block every Thursday |
+| D22 | Backtests are news-blind unless `--news-csv` supplied; reports say so | feed has no history |
 
 ## Decisions that need the OWNER
 1. Confirm/choose the BBMA variant (MA types, Reentry meaning, MHV/CSAK meaning, Zero Loss) - docs/BBMA_RULES.md.
 2. Provide real XAUUSD history (>=2 years M5, ideally broker export) - needed before any conclusion.
-3. Choose an economic-calendar source.
+3. Confirm the calendar source (unofficial free feed in place; an official/paid API is a drop-in swap) and the blackout window (30/30 min).
 4. Final strategy selection (after seeing real-data report).

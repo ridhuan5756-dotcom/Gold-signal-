@@ -31,4 +31,5 @@ slippage = 0.05
 
 [news]
 enabled = true
-calendar_path = ""          # empty => news filter INACTIVE and reported as such
+provider = "faireconomy"    # none | faireconomy | csv ; if unavailable the filter reports INACTIVE
+calendar_path = ""          # used when provider = "csv"
