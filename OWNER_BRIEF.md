@@ -15,7 +15,7 @@ strategies. The report will say "NO MODEL RECOMMENDED" until a model shows a sta
    `python main.py compare --csv yourfile.csv`.
 2. Confirm your BBMA version (docs/BBMA_RULES.md lists 4 places where teachers differ - I did not guess silently).
 3. A Telegram bot token + chat id in `.env` (never share them in chat) and, for live use, MetaTrader 5 on Windows (no login/password is ever asked).
-4. A news calendar CSV, otherwise every signal is labelled "NEWS FILTER INACTIVE".
+4. News: live mode now pulls this week's economic calendar automatically (free, unofficial feed) and pauses signals 30 min around high-impact USD releases. If the feed is down or stale, signals are labelled "NEWS FILTER INACTIVE" instead. For backtests you may supply a historical calendar CSV (docs/NEWS_FILTER.md).
 
 **Commands:** `python main.py compare|backtest|scan|dashboard|summary|init-db` - see README.
 **Decision rights:** you choose the final strategy; the system only recommends from evidence and never changes live settings itself.

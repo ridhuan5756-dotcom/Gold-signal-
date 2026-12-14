@@ -10,7 +10,7 @@
 ## V2 - intelligence & filtering
 - [x] Market-structure engine, Model B/C, risk gate, news filter framework, AI analyst (rule-based + optional LLM)
 - [x] Backtester, metrics, bootstrap significance, cost sensitivity
-- [ ] Real economic-calendar provider
+- [x] Real economic-calendar provider (FairEconomy weekly feed + cache + staleness/coverage handling; historical CSV for backtests) - see docs/NEWS_FILTER.md
 - [ ] Signal-cancel command & manual update CLI
 - [ ] Spread from historical bid/ask instead of constant
 ## V3 - research

@@ -22,3 +22,10 @@ parameter-stability table shows whether choices are noise. Test proves chosen pa
 all later data is deleted. Report-only: never edits config (D14).
 **Limits:** synthetic data only so far (verdict INSUFFICIENT DATA, n=26); risk-gate state runs continuously over full history; grid is
 small by design (27 combos) to limit selection luck - widen only with more data.
+
+## Session 3 - real economic calendar
+**Done:** `gbi/news_filter/providers.py` (FairEconomy feed, atomic JSON cache, fallback to cache), `NewsFilter` rewritten around a
+`Calendar` object (coverage + fetched_at), `build_news_filter()` factory, scanner refreshes each cycle, `--news-csv` for backtests,
+reports state whether news was applied. 53 tests (offline: real feed snapshot in `tests/fixtures`, network mocked).
+**Verified live:** feed reachable from this environment; Core PPI blackout detected at the right UTC time.
+**Caveats:** unofficial feed, current week only, no history (backtests need a CSV); weekly claims intentionally not blocking.

@@ -20,6 +20,7 @@ def render_markdown(c: Comparison, synthetic: bool) -> str:
     L += [f"- Data: {c.data_label}", f"- Range: {c.data_range[0]:%Y-%m-%d} -> {c.data_range[1]:%Y-%m-%d}",
           f"- Train: {c.segments.train[0]:%Y-%m-%d}..{c.segments.train[1]:%Y-%m-%d}; "
           f"Validation: ..{c.segments.val[1]:%Y-%m-%d}; **Out-of-sample test**: ..{c.segments.test[1]:%Y-%m-%d}",
+          f"- News filter in backtest: {c.news_label}",
           "- Identical data, spread/slippage, risk rules and split for every model. Trades straddling segment borders are purged.",
           "- Statistics in R (1R = initial risk). Verdicts use the OOS segment only, Bonferroni-adjusted across all model x style cells.", ""]
     for style in dict.fromkeys(x.style for x in c.cells):
@@ -55,7 +56,7 @@ def render_markdown(c: Comparison, synthetic: bool) -> str:
             L.append(f"- {x.model}/{x.style}: {w}")
     L += ["", "## Caveats", "", "- Candle-based simulation: intrabar order of SL/TP is unknown; SL is assumed first (conservative).",
           "- BBMA rule variants are assumptions (docs/BBMA_RULES.md); a different variant is a different strategy and must be re-tested.",
-          "- News filter is not applied in backtests unless a historical calendar is supplied.",
+          "- News blackout in backtests only reflects a supplied historical calendar (`--news-csv`); live feeds cover the current week only.",
           "- Past performance on any dataset does not guarantee future results. The owner makes the final strategy decision."]
     return "\n".join(L)
 
