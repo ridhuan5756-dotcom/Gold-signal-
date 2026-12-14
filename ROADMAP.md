@@ -15,7 +15,7 @@
 - [ ] Spread from historical bid/ask instead of constant
 ## V3 - research
 - [x] Train/val/test with purging, walk-forward windows, comparison report, optimiser harness, promotion gate
-- [ ] Walk-forward *re-optimisation* loop (windows exist; per-window parameter selection not wired)
+- [x] Walk-forward re-optimisation (`python main.py walkforward`; per-window selection on train only, stitched OOS vs fixed defaults)
 - [ ] Regime-conditional parameter sets
 - [ ] Scheduled research job + continuous live-vs-backtest drift monitor
 ## Later: PostgreSQL, web dashboard, TP-management variants (BE after TP1 / Zero Loss), Model variants per BBMA teacher.
