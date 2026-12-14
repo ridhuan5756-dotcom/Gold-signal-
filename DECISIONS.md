@@ -31,6 +31,8 @@
 | D27 | Widening a stop needs `--allow-widen` and is flagged in the notice; entry is not updatable | discourages loss-chasing; keeps one signal = one entry |
 | D28 | Regime-conditional selection must beat BOTH defaults and global optimisation OOS to be called supported | extra complexity has to earn its keep |
 | D29 | Regime thresholds (ER 0.35, ATR ratio 2.0) stay untuned assumptions, flagged in the report | tuning them would add another overfitting degree of freedom |
+| D30 | Drift = live mean R >= 2 SE below stored OOS baseline, only with >= 20 closed live signals; synthetic baselines ignored | avoid false alarms and apples-to-oranges comparisons |
+| D31 | Scheduling left to OS cron/Task Scheduler; job only writes reports/DB rows | no resident daemon, no hidden automation |
 
 ## Decisions that need the OWNER
 1. Confirm/choose the BBMA variant (MA types, Reentry meaning, MHV/CSAK meaning, Zero Loss) - docs/BBMA_RULES.md.

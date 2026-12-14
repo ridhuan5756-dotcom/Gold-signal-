@@ -11,6 +11,8 @@ python main.py compare --csv data/xauusd_m5.csv    # real research run (CSV: tim
 cp .env.example .env                               # Telegram token/chat (optional)
 python main.py walkforward --model A_BBMA --style INTRADAY --csv data/xauusd_m5.csv  # walk-forward re-optimisation report
 python main.py walkforward --by-regime --csv data/xauusd_m5.csv   # per-regime parameter selection
+python main.py research --csv data/xauusd_m5.csv   # repeatable research job (see docs/OPERATIONS.md)
+python main.py drift                                 # live results vs research baseline
 python main.py scan --loop                         # live, read-only MT5 data (Windows) ; --csv for replay
 python main.py signals                              # list open signals
 python main.py update <id> --reason "breakeven" --sl 2350.0   # revise stop/targets (history preserved)

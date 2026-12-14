@@ -55,6 +55,11 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--loop", action="store_true"); sc.add_argument("--interval", type=int, default=30)
     sc.add_argument("--csv", help="replay mode: use a CSV instead of MT5"); sc.add_argument("--csv-tf", default="M5")
     sub.add_parser("dashboard"); sub.add_parser("init-db")
+    rs = sub.add_parser("research", help="repeatable research job: compare models, write dated report, store baselines")
+    rs.add_argument("--csv"); rs.add_argument("--csv-tf", default="M5"); rs.add_argument("--bars", type=int, default=40000)
+    rs.add_argument("--seed", type=int, default=7); rs.add_argument("--news-csv"); rs.add_argument("--out-dir", default="reports")
+    dr = sub.add_parser("drift", help="compare live signal results with the stored research baseline")
+    dr.add_argument("--min-live", type=int, default=20)
     sub.add_parser("signals", help="list open (not yet closed) signals")
     up = sub.add_parser("update", help="revise stop/targets of an open signal (appends revisions; history never edited)")
     up.add_argument("signal_id"); up.add_argument("--reason", required=True)
@@ -74,6 +79,25 @@ def main(argv: list[str] | None = None) -> int:
     from gbi.database.db import Database
     if args.cmd == "init-db":
         Database(cfg.db_path); print(f"database ready: {cfg.db_path}"); return 0
+    if args.cmd == "drift":
+        from gbi.monitoring.drift import render_drift
+        print(render_drift(Database(cfg.db_path), args.min_live)); return 0
+    if args.cmd == "research":
+        from gbi.monitoring.drift import render_drift
+        from gbi.research_engine.compare import run_comparison
+        from gbi.research_engine.persist import save_comparison
+        from gbi.research_engine.report import write_report
+        raw, label, synth = _raw_frames(args, cfg)
+        res = run_comparison(raw, cfg, label, news=_hist_news(args, cfg))
+        out = write_report(res, Path(args.out_dir) / f"research_{pd.Timestamp.now(tz='UTC'):%Y%m%d}.md", synth)
+        db = Database(cfg.db_path)
+        ver = save_comparison(db, res, cfg, synth)
+        with open(out, "a") as f:
+            f.write("\n\n## Live monitoring snapshot\n\n```\n" + render_drift(db) + "\n```\n")
+        for style, rec in res.recommendation.items():
+            print(f"{style}: {rec}")
+        print(f"report: {out}  params_version: {ver}  (baselines stored; nothing applied to production)")
+        return 0
     if args.cmd == "signals":
         from gbi.signal_engine.admin import list_open
         lines = list_open(Database(cfg.db_path))
