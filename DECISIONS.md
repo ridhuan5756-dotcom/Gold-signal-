@@ -29,6 +29,8 @@
 | D25 | Updates stored as append-only `signal_revisions` + UPDATED event; effective levels derived | satisfies "never modify silently" while letting stop/targets be managed |
 | D26 | Revisions apply from the next bar open; R measured vs ORIGINAL risk | no retroactive re-judging; breakeven exits show as 0R |
 | D27 | Widening a stop needs `--allow-widen` and is flagged in the notice; entry is not updatable | discourages loss-chasing; keeps one signal = one entry |
+| D28 | Regime-conditional selection must beat BOTH defaults and global optimisation OOS to be called supported | extra complexity has to earn its keep |
+| D29 | Regime thresholds (ER 0.35, ATR ratio 2.0) stay untuned assumptions, flagged in the report | tuning them would add another overfitting degree of freedom |
 
 ## Decisions that need the OWNER
 1. Confirm/choose the BBMA variant (MA types, Reentry meaning, MHV/CSAK meaning, Zero Loss) - docs/BBMA_RULES.md.
