@@ -47,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     wf.add_argument("--bars", type=int, default=40000); wf.add_argument("--seed", type=int, default=7)
     wf.add_argument("--model", default="A_BBMA"); wf.add_argument("--style", default="INTRADAY")
     wf.add_argument("--grid", help='JSON, e.g. {"bbma.mhv_window":[6,10],"levels.sl_atr_buffer":[0.15,0.25]}')
+    wf.add_argument("--by-regime", action="store_true", help="choose parameters per market regime inside each window")
     wf.add_argument("--train-days", type=float); wf.add_argument("--test-days", type=float)
     wf.add_argument("--out", default="reports/walkforward_report.md")
     wf.add_argument("--news-csv", help="historical calendar CSV for blackout in backtests")
@@ -127,7 +128,16 @@ def main(argv: list[str] | None = None) -> int:
         import json
         from gbi.core import Style
         from gbi.research_engine.walkforward import render_markdown, walk_forward_optimise
+        from gbi.research_engine.regime_wf import regime_walk_forward, render_markdown as render_regime
         raw, label, synth = _raw_frames(args, cfg)
+        if args.by_regime:
+            r = regime_walk_forward(raw, cfg, args.model, Style(args.style.upper()), json.loads(args.grid) if args.grid else None,
+                                    pd.Timedelta(days=args.train_days) if args.train_days else None,
+                                    pd.Timedelta(days=args.test_days) if args.test_days else None, news=_hist_news(args, cfg))
+            Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.out).write_text(render_regime(r, label, synth))
+            print(f"{r.model}/{r.style} (regime-conditional): {r.verdict}\nreport: {args.out}")
+            return 0
         r = walk_forward_optimise(raw, cfg, args.model, Style(args.style.upper()), json.loads(args.grid) if args.grid else None,
                                   pd.Timedelta(days=args.train_days) if args.train_days else None,
                                   pd.Timedelta(days=args.test_days) if args.test_days else None, news=_hist_news(args, cfg))

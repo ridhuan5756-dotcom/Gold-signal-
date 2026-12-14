@@ -17,6 +17,6 @@
 ## V3 - research
 - [x] Train/val/test with purging, walk-forward windows, comparison report, optimiser harness, promotion gate
 - [x] Walk-forward re-optimisation (`python main.py walkforward`; per-window selection on train only, stitched OOS vs fixed defaults)
-- [ ] Regime-conditional parameter sets
+- [x] Regime-conditional parameter sets (`main.py walkforward --by-regime`; compared against defaults and global optimisation)
 - [ ] Scheduled research job + continuous live-vs-backtest drift monitor
 ## Later: PostgreSQL, web dashboard, TP-management variants (BE after TP1 / Zero Loss), Model variants per BBMA teacher.

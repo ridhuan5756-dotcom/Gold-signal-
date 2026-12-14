@@ -92,13 +92,26 @@ class WalkForwardResult:
     param_stability: dict[str, dict[Any, int]] = field(default_factory=dict)
 
 
+def _run_all_combos(raw, app, model, style, grid, news):
+    """One full backtest per grid combination (+ the current defaults). Returns keys, combos, default_key, trades-by-combo."""
+    keys = list(grid)
+    combos = list(itertools.product(*[grid[k] for k in keys]))
+    default_key = tuple(getattr(getattr(app, k.split(".")[0]), k.split(".")[1]) for k in keys)
+    if default_key not in combos:
+        combos.append(default_key)
+    all_trades: dict[tuple, pd.DataFrame] = {}
+    for combo in combos:
+        a = apply_params(app, dict(zip(keys, combo)))
+        frames = prepare_frames(raw, a)
+        all_trades[combo] = trades_df(run_backtest(build_strategy(model, a), resolve_style(a, style), frames, a, news=news))
+    return keys, combos, default_key, all_trades
+
+
 def walk_forward_optimise(raw: dict[Timeframe, pd.DataFrame], app: AppConfig, model: str, style: Style,
                           grid: dict[str, list] | None = None, train: pd.Timedelta | None = None,
                           test: pd.Timedelta | None = None, step: pd.Timedelta | None = None,
                           min_train_trades: int | None = None, news=None) -> WalkForwardResult:
     grid = grid or DEFAULT_GRID
-    keys = list(grid)
-    combos = list(itertools.product(*[grid[k] for k in keys]))
     rs = resolve_style(app, style)
     base_idx = raw[rs.base_tf].index
     start, end = base_idx[0], base_idx[-1] + rs.base_tf.delta
@@ -106,18 +119,7 @@ def walk_forward_optimise(raw: dict[Timeframe, pd.DataFrame], app: AppConfig, mo
     train, test = train or span / 3, test or span / 6
     min_n = min_train_trades or max(10, app.research.min_trades // 2)
 
-    # Defaults tuple = current config values for the grid keys (must be a grid point to be comparable).
-    default_key = tuple(getattr(getattr(app, k.split(".")[0]), k.split(".")[1]) for k in keys)
-    if default_key not in combos:
-        combos.append(default_key)
-
-    # One full backtest per combo; trades are later partitioned by time. A trade's outcome depends only on
-    # data up to its own exit, so partitioning cannot leak test information into train statistics.
-    all_trades: dict[tuple, pd.DataFrame] = {}
-    for combo in combos:
-        a = apply_params(app, dict(zip(keys, combo)))
-        frames = prepare_frames(raw, a)
-        all_trades[combo] = trades_df(run_backtest(build_strategy(model, a), resolve_style(a, style), frames, a, news=news))
+    keys, combos, default_key, all_trades = _run_all_combos(raw, app, model, style, grid, news)
 
     res = WalkForwardResult(model, style.value, grid, len(combos))
     chosen_t, default_t = [], []

@@ -46,3 +46,11 @@ edited. Telegram "SIGNAL UPDATE" notice sent by default. The live tracker applie
 **Rules enforced:** reason mandatory; open signals only; no-op rejected; stop may not move away from entry unless `--allow-widen` (recorded in the note);
 stop beyond entry (locking profit) only after TP1; TP1/TP2 on the profit side, TP2 beyond TP1; TP1 frozen once reached; comment-only updates allowed.
 **Note:** `entry` cannot be updated (a different entry is a different signal - cancel and let the engine issue a new one).
+
+## Session 6 - regime-conditional walk-forward
+**Done:** `gbi/research_engine/regime_wf.py` + `python main.py walkforward --by-regime`. Per window and per regime
+(TREND_UP/TREND_DOWN/RANGE/VOLATILE) the best parameter set is chosen from TRAIN trades of that regime only (1-SE score, min-trade floor,
+fallback to defaults) and scored on the next unseen span; stitched OOS series for defaults vs global vs regime-conditional are compared
+with bootstrap significance. Refactored the combo-backtest loop into a shared helper (`_run_all_combos`), global WF unchanged.
+**Finding on synthetic data:** both optimisers did WORSE out of sample than fixed defaults (classic overfit) - the report makes that visible.
+**Caveats:** most regime-window choices fall back to defaults at realistic sample sizes; merged regime trades are de-overlapped (approximation of a live switch).
