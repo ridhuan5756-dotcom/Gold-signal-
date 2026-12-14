@@ -1,0 +1,7 @@
+numpy>=1.26
+pandas>=2.1
+pytest>=8.0
+# Read-only market data (Windows + a running MT5 terminal). Never used for trading.
+MetaTrader5>=5.0.45; sys_platform == "win32"
+# Optional AI provider (explanations only; never overrides rules)
+# anthropic>=0.40

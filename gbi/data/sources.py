@@ -1,0 +1,129 @@
+"""Market data sources. READ-ONLY: no source exposes any trading capability."""
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from gbi.core import Timeframe
+
+OHLCV = ["open", "high", "low", "close", "volume"]
+
+
+def validate_ohlcv(df: pd.DataFrame) -> pd.DataFrame:
+    missing = set(OHLCV) - set(df.columns)
+    if missing:
+        raise ValueError(f"Missing columns: {sorted(missing)}")
+    if not isinstance(df.index, pd.DatetimeIndex) or df.index.tz is None:
+        raise ValueError("Index must be a tz-aware DatetimeIndex (UTC bar OPEN time)")
+    if not df.index.is_monotonic_increasing or df.index.has_duplicates:
+        raise ValueError("Index must be strictly increasing")
+    bad = (df["high"] < df[["open", "close", "low"]].max(axis=1)) | (df["low"] > df[["open", "close", "high"]].min(axis=1))
+    if bad.any():
+        raise ValueError(f"{int(bad.sum())} bars violate high/low consistency")
+    return df
+
+
+def resample_ohlcv(df: pd.DataFrame, tf: Timeframe) -> pd.DataFrame:
+    """Aggregate to a higher timeframe, dropping incomplete trailing/leading buckets."""
+    rule = f"{tf.minutes}min"
+    agg = df.resample(rule, label="left", closed="left").agg(
+        {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"})
+    base_minutes = int(df.index.to_series().diff().dropna().dt.total_seconds().median() // 60)
+    per = tf.minutes // base_minutes
+    counts = df["close"].resample(rule, label="left", closed="left").count()
+    agg = agg[counts >= per].dropna()
+    return agg
+
+
+class DataSource(ABC):
+    @abstractmethod
+    def candles(self, tf: Timeframe, count: int) -> pd.DataFrame: ...
+
+    @abstractmethod
+    def spread(self) -> float | None:
+        """Current spread in price units, or None if unknown."""
+
+
+class CSVSource(DataSource):
+    """CSV export with columns time,open,high,low,close,volume (UTC). Resamples to higher TFs."""
+
+    def __init__(self, path: str | Path, base_tf: Timeframe):
+        df = pd.read_csv(path)
+        df["time"] = pd.to_datetime(df["time"], utc=True)
+        self.base_tf = base_tf
+        self.df = validate_ohlcv(df.set_index("time").sort_index())
+
+    def candles(self, tf: Timeframe, count: int = 0) -> pd.DataFrame:
+        out = self.df if tf == self.base_tf else resample_ohlcv(self.df, tf)
+        return out.iloc[-count:] if count else out
+
+    def spread(self) -> float | None:
+        return None
+
+
+class MT5Source(DataSource):
+    """Read-only MetaTrader 5 market data. Attaches to an already running terminal.
+
+    Only the market-data API (copy_rates_from_pos / symbol_info_tick) is used. No login
+    credentials are accepted or stored, and no trading function is referenced anywhere.
+    """
+
+    def __init__(self, symbol: str = "XAUUSD"):
+        try:
+            import MetaTrader5 as mt5  # type: ignore
+        except ImportError as e:  # pragma: no cover
+            raise RuntimeError("MetaTrader5 package not installed (Windows only). Use CSVSource.") from e
+        self._mt5 = mt5
+        if not mt5.initialize():  # pragma: no cover
+            raise RuntimeError(f"MT5 terminal not reachable: {mt5.last_error()}")
+        self.symbol = symbol
+        mt5.symbol_select(symbol, True)
+        self._tfmap = {
+            Timeframe.M1: mt5.TIMEFRAME_M1, Timeframe.M5: mt5.TIMEFRAME_M5,
+            Timeframe.M15: mt5.TIMEFRAME_M15, Timeframe.M30: mt5.TIMEFRAME_M30,
+            Timeframe.H1: mt5.TIMEFRAME_H1, Timeframe.H4: mt5.TIMEFRAME_H4}
+
+    def candles(self, tf: Timeframe, count: int) -> pd.DataFrame:  # pragma: no cover
+        rates = self._mt5.copy_rates_from_pos(self.symbol, self._tfmap[tf], 0, count + 1)
+        if rates is None or len(rates) == 0:
+            raise RuntimeError(f"No rates for {self.symbol} {tf.value}: {self._mt5.last_error()}")
+        df = pd.DataFrame(rates)
+        df["time"] = pd.to_datetime(df["time"], unit="s", utc=True)
+        df = df.set_index("time").rename(columns={"tick_volume": "volume"})[OHLCV]
+        return validate_ohlcv(df.iloc[:-1])  # drop the still-forming bar: closed candles only
+
+    def spread(self) -> float | None:  # pragma: no cover
+        t = self._mt5.symbol_info_tick(self.symbol)
+        return float(t.ask - t.bid) if t else None
+
+    def close(self) -> None:  # pragma: no cover
+        self._mt5.shutdown()
+
+
+def synthetic_xauusd(bars: int = 40000, seed: int = 7, start: str = "2024-01-01", tf: Timeframe = Timeframe.M5) -> pd.DataFrame:
+    """Synthetic gold-like random walk with regime-switching volatility/drift.
+
+    FOR TESTING AND PIPELINE DEMOS ONLY. Results on this data are not evidence of anything.
+    """
+    rng = np.random.default_rng(seed)
+    regimes = np.zeros(bars, dtype=int)
+    i = 0
+    while i < bars:
+        ln = int(rng.integers(200, 1500))
+        regimes[i:i + ln] = rng.integers(0, 3)
+        i += ln
+    vol = np.array([0.35, 0.8, 1.6])[regimes] * (tf.minutes / 5) ** 0.5
+    drift = np.array([0.0, 0.03, -0.03])[regimes] * (tf.minutes / 5)
+    ret = drift + vol * rng.standard_normal(bars)
+    close = 2000 + np.cumsum(ret)
+    open_ = np.concatenate([[2000.0], close[:-1]])
+    wick_h = np.abs(rng.standard_normal(bars)) * vol * 0.5
+    wick_l = np.abs(rng.standard_normal(bars)) * vol * 0.5
+    high = np.maximum(open_, close) + wick_h
+    low = np.minimum(open_, close) - wick_l
+    idx = pd.date_range(start, periods=bars, freq=f"{tf.minutes}min", tz="UTC")
+    return pd.DataFrame({"open": open_, "high": high, "low": low, "close": close,
+                         "volume": rng.integers(50, 500, bars)}, index=idx)
