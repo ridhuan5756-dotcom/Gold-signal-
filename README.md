@@ -9,6 +9,7 @@ python -m pytest                                   # 39 tests
 python main.py compare --bars 40000                # SYNTHETIC demo -> reports/comparison_report.md
 python main.py compare --csv data/xauusd_m5.csv    # real research run (CSV: time,open,high,low,close,volume UTC)
 cp .env.example .env                               # Telegram token/chat (optional)
+python main.py walkforward --model A_BBMA --style INTRADAY --csv data/xauusd_m5.csv  # walk-forward re-optimisation report
 python main.py scan --loop                         # live, read-only MT5 data (Windows) ; --csv for replay
 python main.py dashboard | summary --period daily [--send]
 ```

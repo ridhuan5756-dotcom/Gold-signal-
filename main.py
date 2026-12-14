@@ -34,6 +34,13 @@ def main(argv: list[str] | None = None) -> int:
         s.add_argument("--csv"); s.add_argument("--csv-tf", default="M5")
         s.add_argument("--bars", type=int, default=40000); s.add_argument("--seed", type=int, default=7)
         s.add_argument("--out", default="reports/comparison_report.md")
+    wf = sub.add_parser("walkforward", help="walk-forward re-optimisation (research report only; never changes config)")
+    wf.add_argument("--csv"); wf.add_argument("--csv-tf", default="M5")
+    wf.add_argument("--bars", type=int, default=40000); wf.add_argument("--seed", type=int, default=7)
+    wf.add_argument("--model", default="A_BBMA"); wf.add_argument("--style", default="INTRADAY")
+    wf.add_argument("--grid", help='JSON, e.g. {"bbma.mhv_window":[6,10],"levels.sl_atr_buffer":[0.15,0.25]}')
+    wf.add_argument("--train-days", type=float); wf.add_argument("--test-days", type=float)
+    wf.add_argument("--out", default="reports/walkforward_report.md")
     sc = sub.add_parser("scan", help="live scan (MT5 read-only market data)")
     sc.add_argument("--loop", action="store_true"); sc.add_argument("--interval", type=int, default=30)
     sc.add_argument("--csv", help="replay mode: use a CSV instead of MT5"); sc.add_argument("--csv-tf", default="M5")
@@ -67,6 +74,18 @@ def main(argv: list[str] | None = None) -> int:
         for style, rec in res.recommendation.items():
             print(f"{style}: {rec}")
         print(f"report: {path}")
+        return 0
+    if args.cmd == "walkforward":
+        import json
+        from gbi.core import Style
+        from gbi.research_engine.walkforward import render_markdown, walk_forward_optimise
+        raw, label, synth = _raw_frames(args, cfg)
+        r = walk_forward_optimise(raw, cfg, args.model, Style(args.style.upper()), json.loads(args.grid) if args.grid else None,
+                                  pd.Timedelta(days=args.train_days) if args.train_days else None,
+                                  pd.Timedelta(days=args.test_days) if args.test_days else None)
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(render_markdown(r, label, synth))
+        print(f"{r.model}/{r.style}: {r.verdict}\nreport: {args.out}")
         return 0
     if args.cmd == "scan":
         from gbi.news_filter.calendar import NewsFilter

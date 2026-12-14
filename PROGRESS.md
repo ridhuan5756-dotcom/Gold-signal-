@@ -13,3 +13,12 @@ breaker never reset (D7); (3) zero-width bands produced false extremes (D8).
 - BBMA rule variant unverified with the owner (see DECISIONS "needs OWNER").
 - Cost multipliers >=2x can trip the spread filter, which removes trades rather than reducing R (noted in report).
 **Next:** owner supplies data + BBMA variant -> run `python main.py compare --csv <file>`; wire walk-forward re-optimisation; calendar provider.
+
+## Session 2 - walk-forward re-optimisation
+**Done:** `gbi/research_engine/walkforward.py` + `main.py walkforward` (+ tests). Per rolling window: one backtest per grid
+combination, parameters chosen on trades fully inside the TRAIN span (score = mean R - 1 SE, min-trade floor, fallback to
+defaults), evaluated on the next unseen TEST span; stitched OOS series is bootstrapped and compared with fixed defaults;
+parameter-stability table shows whether choices are noise. Test proves chosen params for early windows are unchanged when
+all later data is deleted. Report-only: never edits config (D14).
+**Limits:** synthetic data only so far (verdict INSUFFICIENT DATA, n=26); risk-gate state runs continuously over full history; grid is
+small by design (27 combos) to limit selection luck - widen only with more data.

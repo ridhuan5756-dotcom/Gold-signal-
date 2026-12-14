@@ -19,6 +19,8 @@
 | D15 | Bonferroni over model x style cells | 6 comparisons on one dataset |
 | D16 | No credentials of any kind for MT5 (attaches to running terminal) | brief safety rule |
 | D17 | tomllib config + minimal .env loader, no extra deps | small supply-chain surface |
+| D18 | Walk-forward selection score = mean R - 1 SE with min-trade floor; ties/thin windows keep defaults | stops tiny-sample combos winning; 'no change' is the default action |
+| D19 | WF verdict flags when re-optimisation does not beat fixed defaults OOS | optimisation must earn its complexity |
 
 ## Decisions that need the OWNER
 1. Confirm/choose the BBMA variant (MA types, Reentry meaning, MHV/CSAK meaning, Zero Loss) - docs/BBMA_RULES.md.
