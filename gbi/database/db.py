@@ -114,6 +114,22 @@ class Database:
                   AND e.event IN ({','.join('?' * len(TERMINAL))}))"""
         return self.con.execute(q, TERMINAL).fetchall()
 
+    def day_activity(self, model: str, style: str, now: pd.Timestamp) -> tuple[int, list[float]]:
+        """(signals issued, outcome R values in closing order) for the UTC day of `now`.
+
+        Read from the database so daily limits survive restarts. Cancelled entries do not count.
+        """
+        day = now.date().isoformat() + "%"
+        n = self.con.execute(
+            """SELECT COUNT(*) FROM signals s WHERE s.model=? AND s.style=? AND s.created_at LIKE ? AND NOT EXISTS (
+                 SELECT 1 FROM signal_events e WHERE e.signal_id=s.signal_id AND e.event='CANCELLED')""",
+            (model, style, day)).fetchone()[0]
+        rows = self.con.execute(
+            """SELECT o.r_multiple FROM signal_outcomes o JOIN signals s USING(signal_id)
+               WHERE s.model=? AND s.style=? AND o.closed_at LIKE ? ORDER BY o.closed_at""",
+            (model, style, day)).fetchall()
+        return int(n), [float(r[0]) for r in rows]
+
     def events(self, signal_id: str) -> list[sqlite3.Row]:
         return self.con.execute("SELECT * FROM signal_events WHERE signal_id=? ORDER BY id", (signal_id,)).fetchall()
 

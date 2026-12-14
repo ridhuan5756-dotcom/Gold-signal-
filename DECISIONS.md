@@ -19,6 +19,10 @@
 | D15 | Bonferroni over model x style cells | 6 comparisons on one dataset |
 | D16 | No credentials of any kind for MT5 (attaches to running terminal) | brief safety rule |
 | D17 | tomllib config + minimal .env loader, no extra deps | small supply-chain surface |
+| D18 | Live scanner follows backtest rules: next-bar fill with costs, time exit, one open trade per model x style, daily limits read from the DB | live statistics and circuit breakers must match what was tested |
+| D19 | MT5 server clock is a setting, default NY+7 (follows US DST) | bar times are broker time; verified on Vantage: daily break always ends 01:00 server |
+| D20 | Each style is split over its own base-timeframe history | intraday (M15) has far more data than scalping (M5) |
+| D21 | Real runs use the broker's native H1/H4 bars | same bars the live scanner reads |
 
 ## Decisions that need the OWNER
 1. Confirm/choose the BBMA variant (MA types, Reentry meaning, MHV/CSAK meaning, Zero Loss) - docs/BBMA_RULES.md.

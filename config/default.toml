@@ -2,6 +2,9 @@
 # Every BBMA value below is an ASSUMPTION pending owner review; see docs/BBMA_RULES.md.
 instrument = "XAUUSD"
 db_path = "data/gbi.db"
+# Clock of your MT5 broker's server. "NY+7" = New York time + 7h (GMT+2 winter / GMT+3 summer; verified on Vantage).
+# Use "UTC+0", "UTC+3", ... for a broker with a fixed clock. A wrong value shifts news blackouts and daily limits.
+mt5_server_clock = "NY+7"
 enabled_models = ["A_BBMA", "B_HYBRID", "C_SMC"]
 enabled_styles = ["SCALPING", "INTRADAY"]
 

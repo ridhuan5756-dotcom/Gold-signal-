@@ -118,6 +118,7 @@ class ResearchConfig:
 class AppConfig:
     instrument: str = "XAUUSD"
     db_path: str = "data/gbi.db"
+    mt5_server_clock: str = "NY+7"  # MT5 bar times use the broker server clock: "NY+7" or "UTC+<hours>"
     bbma: BBMAConfig = field(default_factory=BBMAConfig)
     smc: SMCConfig = field(default_factory=SMCConfig)
     levels: LevelsConfig = field(default_factory=LevelsConfig)

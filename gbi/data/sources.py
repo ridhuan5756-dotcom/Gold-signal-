@@ -32,10 +32,22 @@ def resample_ohlcv(df: pd.DataFrame, tf: Timeframe) -> pd.DataFrame:
     agg = df.resample(rule, label="left", closed="left").agg(
         {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"})
     base_minutes = int(df.index.to_series().diff().dropna().dt.total_seconds().median() // 60)
-    per = tf.minutes // base_minutes
-    counts = df["close"].resample(rule, label="left", closed="left").count()
-    agg = agg[counts >= per].dropna()
+    agg = agg.dropna()  # buckets with no trading at all
+    if len(agg) and df.index[0] > agg.index[0]:  # leading bucket started before the data
+        agg = agg.iloc[1:]
+    if len(agg) and df.index[-1] < agg.index[-1] + tf.delta - pd.Timedelta(minutes=base_minutes):  # still forming
+        agg = agg.iloc[:-1]
     return agg
+
+
+def server_to_utc(times: pd.DatetimeIndex, clock: str) -> pd.DatetimeIndex:
+    """Convert naive broker-server bar times to UTC. `clock` is "NY+7" or "UTC+<hours>"."""
+    c = clock.upper().replace(" ", "")
+    if c == "NY+7":  # follows US daylight saving; the market is closed when the clock changes
+        return (times - pd.Timedelta(hours=7)).tz_localize("America/New_York").tz_convert("UTC")
+    if c.startswith("UTC"):
+        return (times - pd.Timedelta(hours=float(c[3:] or 0))).tz_localize("UTC")
+    raise ValueError(f"Unknown MT5 server clock: {clock!r}")
 
 
 class DataSource(ABC):
@@ -71,15 +83,17 @@ class MT5Source(DataSource):
     credentials are accepted or stored, and no trading function is referenced anywhere.
     """
 
-    def __init__(self, symbol: str = "XAUUSD"):
+    def __init__(self, symbol: str = "XAUUSD", server_clock: str = "NY+7", terminal_path: str = ""):
         try:
             import MetaTrader5 as mt5  # type: ignore
         except ImportError as e:  # pragma: no cover
             raise RuntimeError("MetaTrader5 package not installed (Windows only). Use CSVSource.") from e
         self._mt5 = mt5
-        if not mt5.initialize():  # pragma: no cover
+        # With several terminals installed, the path picks the broker whose prices are read.
+        if not mt5.initialize(*([terminal_path] if terminal_path else [])):  # pragma: no cover
             raise RuntimeError(f"MT5 terminal not reachable: {mt5.last_error()}")
         self.symbol = symbol
+        self.server_clock = server_clock
         mt5.symbol_select(symbol, True)
         self._tfmap = {
             Timeframe.M1: mt5.TIMEFRAME_M1, Timeframe.M5: mt5.TIMEFRAME_M5,
@@ -87,11 +101,15 @@ class MT5Source(DataSource):
             Timeframe.H1: mt5.TIMEFRAME_H1, Timeframe.H4: mt5.TIMEFRAME_H4}
 
     def candles(self, tf: Timeframe, count: int) -> pd.DataFrame:  # pragma: no cover
-        rates = self._mt5.copy_rates_from_pos(self.symbol, self._tfmap[tf], 0, count + 1)
+        want = count + 1
+        rates = self._mt5.copy_rates_from_pos(self.symbol, self._tfmap[tf], 0, want)
+        while rates is None and want > 1000:  # MT5 refuses requests beyond the history it holds
+            want = want * 9 // 10
+            rates = self._mt5.copy_rates_from_pos(self.symbol, self._tfmap[tf], 0, want)
         if rates is None or len(rates) == 0:
             raise RuntimeError(f"No rates for {self.symbol} {tf.value}: {self._mt5.last_error()}")
         df = pd.DataFrame(rates)
-        df["time"] = pd.to_datetime(df["time"], unit="s", utc=True)
+        df["time"] = server_to_utc(pd.DatetimeIndex(pd.to_datetime(df["time"], unit="s")), self.server_clock)
         df = df.set_index("time").rename(columns={"tick_volume": "volume"})[OHLCV]
         return validate_ohlcv(df.iloc[:-1])  # drop the still-forming bar: closed candles only
 

@@ -15,7 +15,7 @@ from gbi.core import Direction, Signal
 from gbi.risk_management.manager import RiskManager
 from gbi.signal_engine.base import ResolvedStyle, Strategy
 from gbi.signal_engine.context import MarketContext, PreparedFrame
-from gbi.signal_engine.lifecycle import TradeState, advance, fill_entry
+from gbi.signal_engine.lifecycle import advance, open_trade, time_exit
 from gbi.core import Timeframe
 
 WARMUP = 250
@@ -74,12 +74,8 @@ def run_backtest(strategy: Strategy, style: ResolvedStyle, frames: dict[Timefram
         if not dec.allowed:
             i += 1
             continue
-        fill = fill_entry(sig.direction, op[i + 1], app.costs)
-        st = TradeState(sig.direction, fill, sig.stop_loss, sig.tp1, sig.tp2)
-        risk_fill = st.risk
-        rr_fill = abs(sig.tp2 - fill) / risk_fill if risk_fill > 0 else 0
-        beyond = (fill - sig.stop_loss) * sig.direction.sign <= 0
-        if beyond or rr_fill < app.risk.min_rr - 1e-9:  # entry missed: price ran away / gapped
+        st = open_trade(sig.direction, op[i + 1], sig.stop_loss, sig.tp1, sig.tp2, app.costs, app.risk.min_rr)
+        if st is None:  # entry missed: price ran away / gapped
             i += 1
             continue
         risk.on_signal(bar_close)
@@ -91,15 +87,14 @@ def run_backtest(strategy: Strategy, style: ResolvedStyle, frames: dict[Timefram
             j += 1
         if not st.closed:
             j = last
-            st.closed, st.exit_reason = True, "TIME"
-            st.exit_price = cl[j] if st.direction is Direction.BUY else cl[j] + app.costs.spread
+            time_exit(st, cl[j], app.costs)
         r = st.r_multiple()
         exit_close = idx[j] + style.base_tf.delta
         risk.on_outcome(exit_close, r)
         trades.append(Trade(
             model=sig.model, style=sig.style.value, timeframe=sig.timeframe.value, direction=sig.direction.value,
             setup=sig.setup, grade=sig.grade.value, confidence=sig.confidence, regime=sig.regime,
-            signal_time=bar_close, entry_time=idx[i + 1], exit_time=exit_close, entry=fill, sl=sig.stop_loss,
+            signal_time=bar_close, entry_time=idx[i + 1], exit_time=exit_close, entry=st.entry, sl=sig.stop_loss,
             tp1=sig.tp1, tp2=sig.tp2, exit_price=st.exit_price, exit_reason=st.exit_reason, tp1_hit=st.tp1_hit,
             rr_planned=sig.rr, r=r, bars_held=j - i))
         i = j  # next decision at close of the exit bar (no overlap)

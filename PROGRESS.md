@@ -13,3 +13,16 @@ breaker never reset (D7); (3) zero-width bands produced false extremes (D8).
 - BBMA rule variant unverified with the owner (see DECISIONS "needs OWNER").
 - Cost multipliers >=2x can trip the spread filter, which removes trades rather than reducing R (noted in report).
 **Next:** owner supplies data + BBMA variant -> run `python main.py compare --csv <file>`; wire walk-forward re-optimisation; calendar provider.
+
+## Session 2 - live/backtest parity (49 tests passing)
+**Fixed:** (1) live loss breakers never fired (outcomes were not fed to the risk manager); (2) daily limits reset on
+restart; (3) live allowed overlapping signals per model x style; (4) live signals never timed out; (5) live R ignored
+spread/slippage and scored entries that could not have filled; (6) MT5 bar times were treated as UTC
+(`mt5_server_clock = "NY+7"`, verified against the Vantage terminal).
+**Added:** `export` command, `compare --data-dir`, `GBI_MT5_PATH`; resampling no longer deletes H1/H4 bars that contain the
+daily market break. Real-data report: `reports/real_xauusd_report.md`.
+**Note:** outcomes recorded in a database before this change are optimistic and should not be mixed with new ones.
+
+**First real-data result (Vantage XAUUSD, run 2026-12-15):** NO MODEL RECOMMENDED for scalping or intraday. Best
+out-of-sample cell was A_BBMA scalping (+0.125R, n=66), not significant and negative in train and validation.
+**Next:** owner confirms BBMA variant (docs/BBMA_RULES.md); any rule change must be re-tested on data not used to pick it.

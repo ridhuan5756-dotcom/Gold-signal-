@@ -33,8 +33,8 @@ class CellResult:
 @dataclass
 class Comparison:
     data_label: str
-    data_range: tuple[pd.Timestamp, pd.Timestamp]
-    segments: Segments
+    ranges: dict[str, tuple[pd.Timestamp, pd.Timestamp]] = field(default_factory=dict)
+    segments: dict[str, Segments] = field(default_factory=dict)
     cells: list[CellResult] = field(default_factory=list)
     recommendation: dict[str, str] = field(default_factory=dict)
 
@@ -46,13 +46,14 @@ def _frames(raw: dict[Timeframe, pd.DataFrame], app: AppConfig):
 def run_comparison(raw: dict[Timeframe, pd.DataFrame], app: AppConfig, data_label: str,
                    cost_multipliers: tuple[float, ...] = (0.0, 1.0, 2.0, 3.0)) -> Comparison:
     frames = _frames(raw, app)
-    base_idx = frames[Timeframe.parse(app.scalping.base_tf)].df.index
-    start, end = base_idx[0], base_idx[-1] + pd.Timedelta(minutes=1)
-    seg = chronological_split(start, end, app.research.train_frac, app.research.val_frac)
-    cmp = Comparison(data_label, (start, end), seg)
+    cmp = Comparison(data_label)
     n_tests = len(app.enabled_models) * len(app.enabled_styles)
     for style_name in app.enabled_styles:
         style = resolve_style(app, Style(style_name))
+        base_idx = frames[style.base_tf].df.index
+        start, end = base_idx[0], base_idx[-1] + style.base_tf.delta
+        seg = chronological_split(start, end, app.research.train_frac, app.research.val_frac)
+        cmp.ranges[style_name], cmp.segments[style_name] = (start, end), seg
         for model in app.enabled_models:
             all_t = trades_df(run_backtest(build_strategy(model, app), style, frames, app))
             segs = {k: compute_metrics(select_trades(all_t, getattr(seg, k))) for k in ("train", "val", "test")} if len(all_t) else {k: {"trades": 0} for k in ("train", "val", "test")}

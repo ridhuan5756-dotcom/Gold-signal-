@@ -33,6 +33,22 @@ def fill_entry(direction: Direction, next_open: float, costs: CostConfig) -> flo
     return next_open + costs.spread + costs.slippage if direction is Direction.BUY else next_open - costs.slippage
 
 
+def open_trade(direction: Direction, next_open: float, sl: float, tp1: float, tp2: float, costs: CostConfig,
+               min_rr: float) -> TradeState | None:
+    """Fill at the bar after the signal. None = entry missed (price ran past the stop, or RR fell below minimum)."""
+    fill = fill_entry(direction, next_open, costs)
+    st = TradeState(direction, fill, sl, tp1, tp2)
+    if (fill - sl) * direction.sign <= 0 or abs(tp2 - fill) / st.risk < min_rr - 1e-9:
+        return None
+    return st
+
+
+def time_exit(st: TradeState, close: float, costs: CostConfig) -> None:
+    """Maximum holding period reached: close at market (shorts at ASK)."""
+    st.closed, st.exit_reason = True, "TIME"
+    st.exit_price = close if st.direction is Direction.BUY else close + costs.spread
+
+
 def advance(st: TradeState, high: float, low: float, costs: CostConfig) -> list[str]:
     """Process one bar. Conservative: if SL and a target are both inside the bar, SL wins."""
     if st.closed:

@@ -17,13 +17,15 @@ def render_markdown(c: Comparison, synthetic: bool) -> str:
     L = ["# Comparative Research Report: Model A (BBMA) vs Model B (BBMA+SMC) vs Model C (SMC)", ""]
     if synthetic:
         L += ["> **SYNTHETIC DATA.** This run exercises the pipeline only. Nothing here is evidence about real XAUUSD.", ""]
-    L += [f"- Data: {c.data_label}", f"- Range: {c.data_range[0]:%Y-%m-%d} -> {c.data_range[1]:%Y-%m-%d}",
-          f"- Train: {c.segments.train[0]:%Y-%m-%d}..{c.segments.train[1]:%Y-%m-%d}; "
-          f"Validation: ..{c.segments.val[1]:%Y-%m-%d}; **Out-of-sample test**: ..{c.segments.test[1]:%Y-%m-%d}",
+    L += [f"- Data: {c.data_label}",
           "- Identical data, spread/slippage, risk rules and split for every model. Trades straddling segment borders are purged.",
           "- Statistics in R (1R = initial risk). Verdicts use the OOS segment only, Bonferroni-adjusted across all model x style cells.", ""]
     for style in dict.fromkeys(x.style for x in c.cells):
-        L += [f"## {style}", "", "| Model | Segment | Trades | Win% | PF | Expectancy R | Max DD R |", "|---|---|---|---|---|---|---|"]
+        (r0, r1), seg = c.ranges[style], c.segments[style]
+        L += [f"## {style}", "",
+              f"Range {r0:%Y-%m-%d} -> {r1:%Y-%m-%d}. Train ..{seg.train[1]:%Y-%m-%d}; validation ..{seg.val[1]:%Y-%m-%d}; "
+              f"**out-of-sample test** ..{seg.test[1]:%Y-%m-%d}", "",
+              "| Model | Segment | Trades | Win% | PF | Expectancy R | Max DD R |", "|---|---|---|---|---|---|---|"]
         for x in [y for y in c.cells if y.style == style]:
             for s in ("train", "val", "test"):
                 m = x.seg[s]

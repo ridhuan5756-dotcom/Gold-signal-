@@ -18,7 +18,7 @@ from gbi.news_filter.calendar import NewsFilter
 from gbi.risk_management.manager import RiskManager
 from gbi.signal_engine.base import Strategy, resolve_style
 from gbi.signal_engine.context import MarketContext
-from gbi.signal_engine.lifecycle import TradeState, advance
+from gbi.signal_engine.lifecycle import advance, open_trade, time_exit
 from gbi.signal_engine.models import build_strategy
 from gbi.signal_engine.pipeline import prepare_frames
 from gbi.telegram.notifier import TelegramNotifier
@@ -33,7 +33,6 @@ class Scanner:
         self.analyst = analyst or RuleBasedAnalyst()
         self.bars = bars
         self.strategies: dict[str, Strategy] = {m: build_strategy(m, app) for m in app.enabled_models}
-        self.risk = {(m, s): RiskManager(app.risk) for m in app.enabled_models for s in app.enabled_styles}
         self._last_bar: dict[Style, pd.Timestamp] = {}
 
     def run_once(self) -> list[str]:
@@ -54,12 +53,16 @@ class Scanner:
             news = self.news.check(now)
             row = ctx.at(style.base_tf)
             for m, strat in self.strategies.items():
+                running = [s for s in self.db.open_signals() if s["model"] == m and s["style"] == style_name]
+                if running:  # same rule as the backtester: one open trade per model x style
+                    lines.append(f"NO TRADE {m}/{style_name}: signal {running[0]['signal_id']} still open")
+                    continue
                 sig = strat.evaluate(ctx, style)
                 if sig is None:
                     lines.append(f"NO TRADE {m}/{style_name}: {strat.last_reject or 'no setup'}")
                     continue
                 sig = dataclasses.replace(sig, news_status=news.message)
-                rm = self.risk[(m, style_name)]
+                rm = self._risk_state(m, style_name, now)
                 dec = rm.check(sig, now, ctx.spread, row["atr"], row["atr_ratio"])
                 reasons = list(dec.reasons) + ([f"news {news.message}"] if news.blocked else [])
                 if reasons:
@@ -67,7 +70,6 @@ class Scanner:
                     continue
                 if not self.db.insert_signal(sig):
                     continue
-                rm.on_signal(now)
                 text = self.analyst.analyze(sig)
                 self.db.log_ai(sig.signal_id, getattr(self.analyst, "name", "rule_based"), build_prompt(sig), text)
                 sig = dataclasses.replace(sig, reasons=sig.reasons + (f"Analyst: {text}",))
@@ -75,30 +77,52 @@ class Scanner:
                 lines.append(f"SIGNAL {m}/{style_name} {sig.direction.value} {sig.setup} @ {sig.entry:.2f} id={sig.signal_id}")
         return lines
 
+    def _risk_state(self, model: str, style: str, now: pd.Timestamp) -> RiskManager:
+        """Rebuild today's limits from the database (restart-safe)."""
+        rm = RiskManager(self.app.risk)
+        issued, results = self.db.day_activity(model, style, now)
+        for _ in range(issued):
+            rm.on_signal(now)
+        for r in results:
+            rm.on_outcome(now, r)
+        return rm
+
+    def _event(self, signal_id: str, event: str, price: float | None, note: str, ts: pd.Timestamp) -> None:
+        self.db.add_event(signal_id, event, price, note, ts)
+        self.notifier.event(signal_id, event, price, note, ts)
+
     def _track_open(self, frames, now: pd.Timestamp) -> None:
+        """Resolve open signals with the backtester's rules: next-bar fill with costs, SL/TP, time exit."""
         for s in self.db.open_signals():
             tf = Timeframe(s["timeframe"])
             f = frames.get(tf)
             if f is None:
                 continue
+            sid, created = s["signal_id"], pd.Timestamp(s["created_at"])
+            if f.df.index[0] > created:
+                self._event(sid, "CANCELLED", None, "price history no longer covers this signal; outcome unknown", now)
+                continue
+            bars = f.df[f.df.index >= created]
+            if bars.empty:
+                continue
+            st = open_trade(Direction(s["direction"]), bars["open"].iloc[0], s["stop_loss"], s["tp1"], s["tp2"],
+                            self.app.costs, self.app.risk.min_rr)
+            if st is None:
+                self._event(sid, "CANCELLED", None, "entry missed: price moved too far before the next bar", now)
+                continue
             if now >= pd.Timestamp(s["expires_at"]) and not any(
-                    e["event"] == "UPDATED" and "entry window" in (e["note"] or "") for e in self.db.events(s["signal_id"])):
-                note = "entry window closed (signal still tracked for statistics)"
-                self.db.add_event(s["signal_id"], "UPDATED", None, note, now)
-                self.notifier.event(s["signal_id"], "UPDATED", None, note, now)
-            st = TradeState(Direction(s["direction"]), s["entry"], s["stop_loss"], s["tp1"], s["tp2"],
-                            tp1_hit=self.db.has_event(s["signal_id"], "TP1"))
-            bars = f.df[f.df.index >= pd.Timestamp(s["created_at"]) ]
-            for t, b in bars.iterrows():
+                    e["event"] == "UPDATED" and "entry window" in (e["note"] or "") for e in self.db.events(sid)):
+                self._event(sid, "UPDATED", None, "entry window closed (signal still tracked for statistics)", now)
+            st.tp1_hit = self.db.has_event(sid, "TP1")
+            max_hold = resolve_style(self.app, Style(s["style"])).max_hold_bars
+            for held, (t, b) in enumerate(bars.iloc[:max_hold].iterrows(), start=1):
+                ts = t + tf.delta
                 for ev in advance(st, b["high"], b["low"], self.app.costs):
-                    if ev == "TP1" and self.db.has_event(s["signal_id"], "TP1"):
-                        continue
                     price = {"TP1": s["tp1"], "TP2": s["tp2"], "SL": s["stop_loss"]}[ev]
-                    ts = t + tf.delta
-                    self.db.add_event(s["signal_id"], ev, price, f"{ev} reached", ts)
-                    self.notifier.event(s["signal_id"], ev, price, f"{ev} reached", ts)
-                    if st.closed:
-                        r = {"SL": -1.0, "TP2": abs(s["tp2"] - s["entry"]) / abs(s["entry"] - s["stop_loss"])}[st.exit_reason]
-                        self.db.record_outcome(s["signal_id"], st.exit_reason, r, ts, st.tp1_hit)
+                    self._event(sid, ev, price, f"{ev} reached", ts)
+                if not st.closed and held == max_hold:
+                    time_exit(st, b["close"], self.app.costs)
+                    self._event(sid, "TIME", float(st.exit_price), "maximum holding time reached", ts)
                 if st.closed:
+                    self.db.record_outcome(sid, st.exit_reason, float(st.r_multiple()), ts, st.tp1_hit)
                     break
