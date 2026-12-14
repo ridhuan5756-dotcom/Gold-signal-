@@ -34,7 +34,7 @@ Package: `gbi/` (folders as in the brief; `data/`, `logs/`, `reports/` at the re
 Deviation: code lives under the `gbi` package to avoid top-level name collisions (`telegram`, `data`, `config`).
 
 ## 3. Database (SQLite, `gbi/database/db.py`)
-`candles`, `indicator_values`, `bbma_setups`, `signals` (immutable, trigger-protected), `signal_events` (append-only:
+`candles`, `indicator_values`, `bbma_setups`, `signals` (immutable, trigger-protected), `signal_revisions` (append-only stop/target changes), `signal_events` (append-only:
 CREATED/UPDATED/CANCELLED/TP1/TP2/SL/EXPIRED/TIME), `signal_outcomes` (write-once), `strategy_params` (versioned),
 `backtest_runs`, `backtest_trades`, `ai_analysis_logs`, `news_events`, `schema_meta`. Signal status is *derived* from events, so
 nothing is ever silently modified. PostgreSQL (V2) = same schema via a driver swap.

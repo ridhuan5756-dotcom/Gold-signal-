@@ -12,6 +12,7 @@ cp .env.example .env                               # Telegram token/chat (option
 python main.py walkforward --model A_BBMA --style INTRADAY --csv data/xauusd_m5.csv  # walk-forward re-optimisation report
 python main.py scan --loop                         # live, read-only MT5 data (Windows) ; --csv for replay
 python main.py signals                              # list open signals
+python main.py update <id> --reason "breakeven" --sl 2350.0   # revise stop/targets (history preserved)
 python main.py cancel <id> --reason "news risk"     # withdraw an open signal (history preserved)
 python main.py dashboard | summary --period daily [--send]
 ```

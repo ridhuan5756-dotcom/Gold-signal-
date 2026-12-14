@@ -30,6 +30,10 @@ CREATE TABLE IF NOT EXISTS signal_events(
   id INTEGER PRIMARY KEY AUTOINCREMENT, signal_id TEXT NOT NULL REFERENCES signals(signal_id),
   event TEXT NOT NULL CHECK(event IN ('CREATED','UPDATED','CANCELLED','TP1','TP2','SL','EXPIRED','TIME')),
   price REAL, note TEXT, ts TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS signal_revisions(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, signal_id TEXT NOT NULL REFERENCES signals(signal_id),
+  field TEXT NOT NULL CHECK(field IN ('stop_loss','tp1','tp2')), old_value REAL NOT NULL, new_value REAL NOT NULL,
+  reason TEXT NOT NULL, ts TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS signal_outcomes(
   signal_id TEXT PRIMARY KEY REFERENCES signals(signal_id), result TEXT NOT NULL, r_multiple REAL,
   closed_at TEXT NOT NULL, tp1_hit INTEGER);
@@ -50,6 +54,10 @@ CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON signal_events
   BEGIN SELECT RAISE(ABORT, 'signal_events are append-only'); END;
 CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON signal_events
   BEGIN SELECT RAISE(ABORT, 'signal_events are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS revisions_no_update BEFORE UPDATE ON signal_revisions
+  BEGIN SELECT RAISE(ABORT, 'signal_revisions are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS revisions_no_delete BEFORE DELETE ON signal_revisions
+  BEGIN SELECT RAISE(ABORT, 'signal_revisions are append-only'); END;
 CREATE TRIGGER IF NOT EXISTS outcomes_no_update BEFORE UPDATE ON signal_outcomes
   BEGIN SELECT RAISE(ABORT, 'signal_outcomes are write-once'); END;
 """
@@ -102,6 +110,21 @@ class Database:
                          (signal_id, event, price, note, ts.isoformat()))
         if commit:
             self.con.commit()
+
+    def add_revision(self, signal_id: str, field: str, old: float, new: float, reason: str, ts: pd.Timestamp) -> None:
+        self.con.execute("INSERT INTO signal_revisions(signal_id,field,old_value,new_value,reason,ts) VALUES(?,?,?,?,?,?)",
+                         (signal_id, field, old, new, reason, ts.isoformat()))
+
+    def revisions(self, signal_id: str) -> list[sqlite3.Row]:
+        return self.con.execute("SELECT * FROM signal_revisions WHERE signal_id=? ORDER BY id", (signal_id,)).fetchall()
+
+    def effective_levels(self, signal_id: str) -> dict[str, float]:
+        """Original levels with every revision applied (latest wins). `risk0` is the ORIGINAL 1R distance."""
+        s = self.con.execute("SELECT entry,stop_loss,tp1,tp2 FROM signals WHERE signal_id=?", (signal_id,)).fetchone()
+        lv = {"entry": s["entry"], "stop_loss": s["stop_loss"], "tp1": s["tp1"], "tp2": s["tp2"], "risk0": abs(s["entry"] - s["stop_loss"])}
+        for r in self.revisions(signal_id):
+            lv[r["field"]] = r["new_value"]
+        return lv
 
     def record_outcome(self, signal_id: str, result: str, r: float, closed_at: pd.Timestamp, tp1_hit: bool) -> None:
         self.con.execute("INSERT OR IGNORE INTO signal_outcomes VALUES(?,?,?,?,?)",
