@@ -28,16 +28,17 @@ class TradeState:
         return pnl / self.risk
 
 
-def fill_entry(direction: Direction, next_open: float, costs: CostConfig) -> float:
+def fill_entry(direction: Direction, next_open: float, costs: CostConfig, spread: float | None = None) -> float:
     """BUY fills at ask(+slippage); SELL at bid(-slippage). Raw OHLC is treated as BID."""
-    return next_open + costs.spread + costs.slippage if direction is Direction.BUY else next_open - costs.slippage
+    sp = costs.spread if spread is None else spread
+    return next_open + sp + costs.slippage if direction is Direction.BUY else next_open - costs.slippage
 
 
-def advance(st: TradeState, high: float, low: float, costs: CostConfig) -> list[str]:
+def advance(st: TradeState, high: float, low: float, costs: CostConfig, spread: float | None = None) -> list[str]:
     """Process one bar. Conservative: if SL and a target are both inside the bar, SL wins."""
     if st.closed:
         return []
-    sp = costs.spread
+    sp = costs.spread if spread is None else spread  # per-bar spread override (shorts exit at ask)
     if st.direction is Direction.BUY:
         hit_sl, hit1, hit2 = low <= st.sl, high >= st.tp1, high >= st.tp2
     else:  # shorts close at ASK = bid + spread

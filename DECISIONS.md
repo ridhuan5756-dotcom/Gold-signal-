@@ -33,6 +33,8 @@
 | D29 | Regime thresholds (ER 0.35, ATR ratio 2.0) stay untuned assumptions, flagged in the report | tuning them would add another overfitting degree of freedom |
 | D30 | Drift = live mean R >= 2 SE below stored OOS baseline, only with >= 20 closed live signals; synthetic baselines ignored | avoid false alarms and apples-to-oranges comparisons |
 | D31 | Scheduling left to OS cron/Task Scheduler; job only writes reports/DB rows | no resident daemon, no hidden automation |
+| D32 | Per-bar spread replaces the constant when present; entry uses entry-bar spread, exits use exit-bar spread; decision uses signal-bar spread for the filter | closest candle-level approximation of real execution costs |
+| D33 | `spread_point` configurable, default 0.01 | MT5 exports points, broker digits vary |
 
 ## Decisions that need the OWNER
 1. Confirm/choose the BBMA variant (MA types, Reentry meaning, MHV/CSAK meaning, Zero Loss) - docs/BBMA_RULES.md.

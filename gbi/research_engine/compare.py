@@ -38,6 +38,7 @@ class Comparison:
     cells: list[CellResult] = field(default_factory=list)
     recommendation: dict[str, str] = field(default_factory=dict)
     news_label: str = "NOT APPLIED (no historical calendar supplied)"
+    spread_label: str = ""
 
 
 def news_label(news) -> str:
@@ -60,6 +61,11 @@ def run_comparison(raw: dict[Timeframe, pd.DataFrame], app: AppConfig, data_labe
     seg = chronological_split(start, end, app.research.train_frac, app.research.val_frac)
     cmp = Comparison(data_label, (start, end), seg)
     cmp.news_label = news_label(news)
+    bt = app.scalping.base_tf
+    cmp.spread_label = ("PER-BAR historical spread from the data (median "
+                        f"{np.nanmedian(raw[Timeframe.parse(bt)]['spread']) * app.costs.spread_scale:.2f} USD) + slippage {app.costs.slippage}"
+                        if app.costs.use_bar_spread and "spread" in raw[Timeframe.parse(bt)].columns
+                        else f"CONSTANT spread {app.costs.spread} + slippage {app.costs.slippage} USD (no per-bar spread in data)")
     n_tests = len(app.enabled_models) * len(app.enabled_styles)
     for style_name in app.enabled_styles:
         style = resolve_style(app, Style(style_name))
@@ -73,6 +79,7 @@ def run_comparison(raw: dict[Timeframe, pd.DataFrame], app: AppConfig, data_labe
             for mult in cost_multipliers:
                 a2 = copy.deepcopy(app)
                 a2.costs.spread *= mult
+                a2.costs.spread_scale *= mult
                 a2.costs.slippage *= mult
                 t2 = trades_df(run_backtest(build_strategy(model, a2), style, frames, a2, news=news))
                 tt = select_trades(t2, seg.test) if len(t2) else t2

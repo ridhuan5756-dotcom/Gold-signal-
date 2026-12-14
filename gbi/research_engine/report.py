@@ -20,6 +20,7 @@ def render_markdown(c: Comparison, synthetic: bool) -> str:
     L += [f"- Data: {c.data_label}", f"- Range: {c.data_range[0]:%Y-%m-%d} -> {c.data_range[1]:%Y-%m-%d}",
           f"- Train: {c.segments.train[0]:%Y-%m-%d}..{c.segments.train[1]:%Y-%m-%d}; "
           f"Validation: ..{c.segments.val[1]:%Y-%m-%d}; **Out-of-sample test**: ..{c.segments.test[1]:%Y-%m-%d}",
+          f"- Spread model: {c.spread_label}",
           f"- News filter in backtest: {c.news_label}",
           "- Identical data, spread/slippage, risk rules and split for every model. Trades straddling segment borders are purged.",
           "- Statistics in R (1R = initial risk). Verdicts use the OOS segment only, Bonferroni-adjusted across all model x style cells.", ""]

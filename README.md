@@ -7,7 +7,7 @@ XAUUSD signal and research platform: Model A (pure BBMA), Model B (BBMA + SMC co
 pip install -r requirements.txt
 python -m pytest                                   # 39 tests
 python main.py compare --bars 40000                # SYNTHETIC demo -> reports/comparison_report.md
-python main.py compare --csv data/xauusd_m5.csv    # real research run (CSV: time,open,high,low,close,volume UTC)
+python main.py compare --csv data/xauusd_m5.csv    # real research run (CSV: time,open,high,low,close,volume[,spread] UTC; spread in MT5 points)
 cp .env.example .env                               # Telegram token/chat (optional)
 python main.py walkforward --model A_BBMA --style INTRADAY --csv data/xauusd_m5.csv  # walk-forward re-optimisation report
 python main.py walkforward --by-regime --csv data/xauusd_m5.csv   # per-regime parameter selection
