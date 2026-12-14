@@ -54,3 +54,9 @@ fallback to defaults) and scored on the next unseen span; stitched OOS series fo
 with bootstrap significance. Refactored the combo-backtest loop into a shared helper (`_run_all_combos`), global WF unchanged.
 **Finding on synthetic data:** both optimisers did WORSE out of sample than fixed defaults (classic overfit) - the report makes that visible.
 **Caveats:** most regime-window choices fall back to defaults at realistic sample sizes; merged regime trades are de-overlapped (approximation of a live switch).
+
+## Session 7 - research job + continuous quality evaluation
+**Done:** `main.py research` (compare -> dated report -> OOS baselines + parameter-snapshot hash stored in DB -> live snapshot appended),
+`main.py drift` (COLLECTING / NO BASELINE / SYNTHETIC BASELINE / OK / DRIFT per model x style; grade calibration A+>A>B check),
+docs/OPERATIONS.md with cron / Task Scheduler recipes. Synthetic baselines are stored but deliberately never used for comparison.
+**Caveat:** live samples stay tiny for months; DRIFT = "re-run research and look", never an automatic change.

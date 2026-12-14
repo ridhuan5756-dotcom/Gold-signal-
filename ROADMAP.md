@@ -18,5 +18,5 @@
 - [x] Train/val/test with purging, walk-forward windows, comparison report, optimiser harness, promotion gate
 - [x] Walk-forward re-optimisation (`python main.py walkforward`; per-window selection on train only, stitched OOS vs fixed defaults)
 - [x] Regime-conditional parameter sets (`main.py walkforward --by-regime`; compared against defaults and global optimisation)
-- [ ] Scheduled research job + continuous live-vs-backtest drift monitor
+- [x] Repeatable research job (`main.py research`, scheduling in docs/OPERATIONS.md) + live-vs-research drift monitor and grade calibration (`main.py drift`)
 ## Later: PostgreSQL, web dashboard, TP-management variants (BE after TP1 / Zero Loss), Model variants per BBMA teacher.
