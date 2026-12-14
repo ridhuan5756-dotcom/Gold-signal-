@@ -37,3 +37,12 @@ enforce this); sends the standard cancellation Telegram notice unless `--no-noti
 count as wins/losses; the dashboard shows the cancelled count. 61 tests.
 **Refusals (exit code 2):** missing reason, id < 4 hex chars or with wildcards, unknown/ambiguous prefix, signal already closed (TP2/SL/CANCELLED/EXPIRED/TIME).
 **Note:** cancelling after TP1 is allowed but flagged in the event note; the remaining position's result is not recorded.
+
+## Session 5 - manual signal update
+**Done:** `python main.py update <id|prefix> --reason "..." [--sl X] [--tp1 X] [--tp2 X] [--allow-widen] [--no-notify]`.
+Appends rows to the new append-only `signal_revisions` table (field, old, new, reason, time) plus an UPDATED event; the signal row is never
+edited. Telegram "SIGNAL UPDATE" notice sent by default. The live tracker applies a revision only to bars that OPEN at/after it
+(never retroactive) and always scores R against the ORIGINAL 1R, so a breakeven stop that is hit is 0R, not hidden. 71 tests.
+**Rules enforced:** reason mandatory; open signals only; no-op rejected; stop may not move away from entry unless `--allow-widen` (recorded in the note);
+stop beyond entry (locking profit) only after TP1; TP1/TP2 on the profit side, TP2 beyond TP1; TP1 frozen once reached; comment-only updates allowed.
+**Note:** `entry` cannot be updated (a different entry is a different signal - cancel and let the engine issue a new one).

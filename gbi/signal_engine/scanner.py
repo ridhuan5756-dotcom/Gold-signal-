@@ -89,17 +89,23 @@ class Scanner:
                 self.notifier.event(s["signal_id"], "UPDATED", None, note, now)
             st = TradeState(Direction(s["direction"]), s["entry"], s["stop_loss"], s["tp1"], s["tp2"],
                             tp1_hit=self.db.has_event(s["signal_id"], "TP1"))
-            bars = f.df[f.df.index >= pd.Timestamp(s["created_at"]) ]
+            risk0 = abs(s["entry"] - s["stop_loss"])  # 1R is always the ORIGINAL risk, so moved stops are scored honestly
+            pending = [(pd.Timestamp(r["ts"]), r["field"], r["new_value"]) for r in self.db.revisions(s["signal_id"])]
+            bars = f.df[f.df.index >= pd.Timestamp(s["created_at"])]
             for t, b in bars.iterrows():
+                while pending and pending[0][0] <= t:  # a revision governs bars that OPEN at/after it (never retroactive)
+                    _, fld, val = pending.pop(0)
+                    setattr(st, {"stop_loss": "sl", "tp1": "tp1", "tp2": "tp2"}[fld], val)
                 for ev in advance(st, b["high"], b["low"], self.app.costs):
                     if ev == "TP1" and self.db.has_event(s["signal_id"], "TP1"):
                         continue
-                    price = {"TP1": s["tp1"], "TP2": s["tp2"], "SL": s["stop_loss"]}[ev]
+                    price = {"TP1": st.tp1, "TP2": st.tp2, "SL": st.sl}[ev]
                     ts = t + tf.delta
                     self.db.add_event(s["signal_id"], ev, price, f"{ev} reached", ts)
                     self.notifier.event(s["signal_id"], ev, price, f"{ev} reached", ts)
                     if st.closed:
-                        r = {"SL": -1.0, "TP2": abs(s["tp2"] - s["entry"]) / abs(s["entry"] - s["stop_loss"])}[st.exit_reason]
+                        level = st.sl if st.exit_reason == "SL" else st.tp2
+                        r = (level - st.entry) * st.direction.sign / risk0
                         self.db.record_outcome(s["signal_id"], st.exit_reason, r, ts, st.tp1_hit)
                 if st.closed:
                     break

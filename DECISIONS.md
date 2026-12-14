@@ -26,6 +26,9 @@
 | D22 | Backtests are news-blind unless `--news-csv` supplied; reports say so | feed has no history |
 | D23 | Cancel = appended event; reason mandatory; closed signals cannot be cancelled; no outcome recorded | preserves immutable history; cancelled != loss |
 | D24 | Cancellation notice is sent by default (opt-out `--no-notify`) | subscribers holding the trade must learn it was withdrawn |
+| D25 | Updates stored as append-only `signal_revisions` + UPDATED event; effective levels derived | satisfies "never modify silently" while letting stop/targets be managed |
+| D26 | Revisions apply from the next bar open; R measured vs ORIGINAL risk | no retroactive re-judging; breakeven exits show as 0R |
+| D27 | Widening a stop needs `--allow-widen` and is flagged in the notice; entry is not updatable | discourages loss-chasing; keeps one signal = one entry |
 
 ## Decisions that need the OWNER
 1. Confirm/choose the BBMA variant (MA types, Reentry meaning, MHV/CSAK meaning, Zero Loss) - docs/BBMA_RULES.md.

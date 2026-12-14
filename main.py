@@ -55,6 +55,11 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--csv", help="replay mode: use a CSV instead of MT5"); sc.add_argument("--csv-tf", default="M5")
     sub.add_parser("dashboard"); sub.add_parser("init-db")
     sub.add_parser("signals", help="list open (not yet closed) signals")
+    up = sub.add_parser("update", help="revise stop/targets of an open signal (appends revisions; history never edited)")
+    up.add_argument("signal_id"); up.add_argument("--reason", required=True)
+    up.add_argument("--sl", type=float); up.add_argument("--tp1", type=float); up.add_argument("--tp2", type=float)
+    up.add_argument("--allow-widen", action="store_true", help="permit moving the stop AWAY from entry (recorded in the note)")
+    up.add_argument("--no-notify", action="store_true")
     cn = sub.add_parser("cancel", help="cancel an open signal (appends a CANCELLED event; history is never edited)")
     cn.add_argument("signal_id", help="full id or unique prefix (>=4 hex chars)")
     cn.add_argument("--reason", required=True, help="why the signal is cancelled (shown to subscribers)")
@@ -72,6 +77,18 @@ def main(argv: list[str] | None = None) -> int:
         from gbi.signal_engine.admin import list_open
         lines = list_open(Database(cfg.db_path))
         print("\n".join(lines) if lines else "no open signals")
+        return 0
+    if args.cmd == "update":
+        from gbi.signal_engine.admin import SignalAdminError, update_signal
+        from gbi.telegram.notifier import TelegramNotifier
+        try:
+            res = update_signal(Database(cfg.db_path), TelegramNotifier(), args.signal_id, args.reason, args.sl, args.tp1,
+                                args.tp2, args.allow_widen, notify=not args.no_notify)
+        except SignalAdminError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        sent = "Telegram notice sent" if res.notified else ("notice not sent (no Telegram configured)" if not args.no_notify else "notice skipped")
+        print(f"updated {res.signal_id}: {'; '.join(res.changes) or 'comment only'}; RR to TP2 now {res.rr_now:.2f}; {sent}")
         return 0
     if args.cmd == "cancel":
         from gbi.signal_engine.admin import SignalAdminError, cancel_signal
