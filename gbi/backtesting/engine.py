@@ -44,6 +44,7 @@ class Trade:
     rr_planned: float
     r: float
     bars_held: int
+    spread_entry: float = float("nan")
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -55,6 +56,14 @@ def run_backtest(strategy: Strategy, style: ResolvedStyle, frames: dict[Timefram
     idx = base.df.index
     hi, lo, op, cl = (base.arr(k) for k in ("high", "low", "open", "close"))
     n = len(idx)
+    has_sp = app.costs.use_bar_spread and "spread" in base.df.columns
+    sp_arr = base.arr("spread") * app.costs.spread_scale if has_sp else None
+
+    def spread_at(k: int) -> float:  # per-bar spread, constant fallback where missing/NaN
+        if sp_arr is None or sp_arr[k] != sp_arr[k]:
+            return app.costs.spread
+        return float(sp_arr[k])
+
     ctx = MarketContext(frames, instrument=app.instrument, spread=app.costs.spread)
     risk = RiskManager(app.risk)
     trades: list[Trade] = []
@@ -73,11 +82,11 @@ def run_backtest(strategy: Strategy, style: ResolvedStyle, frames: dict[Timefram
             i += 1
             continue
         row = ctx.at(style.base_tf)
-        dec = risk.check(sig, bar_close, app.costs.spread, row["atr"], row["atr_ratio"])
+        dec = risk.check(sig, bar_close, spread_at(i), row["atr"], row["atr_ratio"])
         if not dec.allowed:
             i += 1
             continue
-        fill = fill_entry(sig.direction, op[i + 1], app.costs)
+        fill = fill_entry(sig.direction, op[i + 1], app.costs, spread_at(i + 1))
         st = TradeState(sig.direction, fill, sig.stop_loss, sig.tp1, sig.tp2)
         risk_fill = st.risk
         rr_fill = abs(sig.tp2 - fill) / risk_fill if risk_fill > 0 else 0
@@ -88,14 +97,14 @@ def run_backtest(strategy: Strategy, style: ResolvedStyle, frames: dict[Timefram
         risk.on_signal(bar_close)
         j, last = i + 1, min(n - 1, i + style.max_hold_bars)
         while j <= last:
-            advance(st, hi[j], lo[j], app.costs)
+            advance(st, hi[j], lo[j], app.costs, spread_at(j))
             if st.closed:
                 break
             j += 1
         if not st.closed:
             j = last
             st.closed, st.exit_reason = True, "TIME"
-            st.exit_price = cl[j] if st.direction is Direction.BUY else cl[j] + app.costs.spread
+            st.exit_price = cl[j] if st.direction is Direction.BUY else cl[j] + spread_at(j)
         r = st.r_multiple()
         exit_close = idx[j] + style.base_tf.delta
         risk.on_outcome(exit_close, r)
@@ -104,6 +113,6 @@ def run_backtest(strategy: Strategy, style: ResolvedStyle, frames: dict[Timefram
             setup=sig.setup, grade=sig.grade.value, confidence=sig.confidence, regime=sig.regime,
             signal_time=bar_close, entry_time=idx[i + 1], exit_time=exit_close, entry=fill, sl=sig.stop_loss,
             tp1=sig.tp1, tp2=sig.tp2, exit_price=st.exit_price, exit_reason=st.exit_reason, tp1_hit=st.tp1_hit,
-            rr_planned=sig.rr, r=r, bars_held=j - i))
+            rr_planned=sig.rr, r=r, bars_held=j - i, spread_entry=spread_at(i + 1)))
         i = j  # next decision at close of the exit bar (no overlap)
     return trades

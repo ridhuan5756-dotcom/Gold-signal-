@@ -18,7 +18,7 @@ from gbi.monitoring.logging_setup import setup_logging
 def _raw_frames(args, cfg):
     tfs = {Timeframe.parse(t) for t in [cfg.scalping.base_tf, cfg.intraday.base_tf, *cfg.scalping.bias_tfs, *cfg.intraday.bias_tfs]}
     if args.csv:
-        src = CSVSource(args.csv, Timeframe.parse(args.csv_tf))
+        src = CSVSource(args.csv, Timeframe.parse(args.csv_tf), cfg.costs.spread_point)
         return {tf: src.candles(tf) for tf in tfs}, f"CSV {Path(args.csv).name}", False
     base = synthetic_xauusd(args.bars, args.seed)
     raw = {tf: (base if tf == Timeframe.M5 else resample_ohlcv(base, tf)) for tf in tfs if tf.minutes >= 5}
@@ -175,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
         from gbi.telegram.notifier import TelegramNotifier
         from gbi.ai_analyst.analyst import build_analyst
         if args.csv:
-            src = CSVSource(args.csv, Timeframe.parse(args.csv_tf))
+            src = CSVSource(args.csv, Timeframe.parse(args.csv_tf), cfg.costs.spread_point)
         else:
             from gbi.data.sources import MT5Source
             src = MT5Source(cfg.instrument)

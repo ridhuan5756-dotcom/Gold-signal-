@@ -13,7 +13,7 @@
 - [x] Real economic-calendar provider (FairEconomy weekly feed + cache + staleness/coverage handling; historical CSV for backtests) - see docs/NEWS_FILTER.md
 - [x] Signal-cancel command (`main.py cancel`, `main.py signals`)
 - [x] Manual signal-update command (`main.py update`)
-- [ ] Spread from historical bid/ask instead of constant
+- [x] Per-bar historical spread in backtests (CSV `spread` column in MT5 points; fills, exits, spread filter and cost-sensitivity all use it; constant fallback)
 ## V3 - research
 - [x] Train/val/test with purging, walk-forward windows, comparison report, optimiser harness, promotion gate
 - [x] Walk-forward re-optimisation (`python main.py walkforward`; per-window selection on train only, stitched OOS vs fixed defaults)

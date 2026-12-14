@@ -29,13 +29,25 @@ def validate_ohlcv(df: pd.DataFrame) -> pd.DataFrame:
 def resample_ohlcv(df: pd.DataFrame, tf: Timeframe) -> pd.DataFrame:
     """Aggregate to a higher timeframe, dropping incomplete trailing/leading buckets."""
     rule = f"{tf.minutes}min"
-    agg = df.resample(rule, label="left", closed="left").agg(
-        {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"})
+    spec = {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}
+    if "spread" in df.columns:
+        spec["spread"] = "mean"
+    agg = df.resample(rule, label="left", closed="left").agg(spec)
     base_minutes = int(df.index.to_series().diff().dropna().dt.total_seconds().median() // 60)
     per = tf.minutes // base_minutes
     counts = df["close"].resample(rule, label="left", closed="left").count()
     agg = agg[counts >= per].dropna()
     return agg
+
+
+def synthetic_spread(df: pd.DataFrame, seed: int = 11, base: float = 0.25, spike_prob: float = 0.01) -> pd.DataFrame:
+    """Test helper: add a per-bar `spread` column (price units) with occasional spikes. Synthetic, not real."""
+    rng = np.random.default_rng(seed)
+    sp = base + np.abs(rng.normal(0, 0.05, len(df)))
+    sp = np.where(rng.random(len(df)) < spike_prob, sp * rng.uniform(3, 8, len(df)), sp)
+    out = df.copy()
+    out["spread"] = sp
+    return out
 
 
 class DataSource(ABC):
@@ -50,9 +62,11 @@ class DataSource(ABC):
 class CSVSource(DataSource):
     """CSV export with columns time,open,high,low,close,volume (UTC). Resamples to higher TFs."""
 
-    def __init__(self, path: str | Path, base_tf: Timeframe):
+    def __init__(self, path: str | Path, base_tf: Timeframe, spread_point: float = 0.01):
         df = pd.read_csv(path)
         df["time"] = pd.to_datetime(df["time"], utc=True)
+        if "spread" in df.columns:  # MT5 exports spread in POINTS; convert to price units
+            df["spread"] = pd.to_numeric(df["spread"], errors="coerce") * spread_point
         self.base_tf = base_tf
         self.df = validate_ohlcv(df.set_index("time").sort_index())
 

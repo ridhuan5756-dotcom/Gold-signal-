@@ -60,3 +60,11 @@ with bootstrap significance. Refactored the combo-backtest loop into a shared he
 `main.py drift` (COLLECTING / NO BASELINE / SYNTHETIC BASELINE / OK / DRIFT per model x style; grade calibration A+>A>B check),
 docs/OPERATIONS.md with cron / Task Scheduler recipes. Synthetic baselines are stored but deliberately never used for comparison.
 **Caveat:** live samples stay tiny for months; DRIFT = "re-run research and look", never an automatic change.
+
+## Session 8 - historical spread
+**Done:** CSV `spread` column (MT5 points -> price via `costs.spread_point`, default 0.01 for 2-digit XAUUSD brokers) flows through the
+backtester: entry fill (ask for buys), short exits at ask, time-exit, and the risk spread filter now use the actual bar spread, so spikes block
+trades exactly like live. NaN/missing falls back to the constant. Cost-sensitivity multipliers scale per-bar spreads too. Reports state which spread
+model was used. `use_bar_spread=false` forces the constant. 88 tests.
+**Check your broker:** if your gold quotes have 3 decimals the point is 0.001 - set `costs.spread_point` accordingly (a wrong value silently mis-sizes costs).
+**Caveat:** bar spread is the spread recorded at bar OPEN in the MT5 rate; intrabar spread widening is not captured.

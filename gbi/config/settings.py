@@ -89,8 +89,11 @@ class RiskConfig:
 
 @dataclass
 class CostConfig:
-    spread: float = 0.30  # USD per ounce, applied identically to all models
+    spread: float = 0.30  # USD per ounce: constant fallback, applied identically to all models
     slippage: float = 0.05
+    use_bar_spread: bool = True  # if the data has a per-bar `spread` column (price units) use it instead of the constant
+    spread_scale: float = 1.0  # multiplies per-bar spreads (cost-sensitivity analysis)
+    spread_point: float = 0.01  # price value of one MT5 "point" for XAUUSD (2-digit broker); used when loading CSV spread in points
 
 
 @dataclass
