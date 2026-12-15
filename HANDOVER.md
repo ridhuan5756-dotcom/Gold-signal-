@@ -25,14 +25,14 @@ No model is recommended (`reports/real_xauusd_6models.md`). Re-optimising did no
 | Task | Folder | Code | Does |
 |---|---|---|---|
 | `GoldSignalScanner` | `C:\AI SIGNAL\Gold-signal-` | branch `telegram-format` | C_SMC and D_ASIA scalping, paper, Telegram |
-| `GoldSignalRecorder` | `C:\AI SIGNAL\Gold-signal-forward` | commit `f1891fb` (last commit of PR #10; same code as the official line) | records A_BBMA and A_BBMA_OA, no Telegram signals |
-| `GoldSignalWeeklyReport` | `C:\AI SIGNAL\Gold-signal-report` | commit `f1891fb` (last commit of PR #10; same code as the official line) | Sunday 18:00 Malaysia: A_BBMA vs A_BBMA_OA report to Telegram |
+| `GoldSignalRecorder` | `C:\AI SIGNAL\Gold-signal-forward` | commit `781761e` (merge of PR #12, official line) | records A_BBMA, A_BBMA_OA, H_DONCHIAN and I_LDN_NY, no Telegram signals |
+| `GoldSignalWeeklyReport` | `C:\AI SIGNAL\Gold-signal-report` | commit `781761e` (merge of PR #12, official line) | Sunday 18:00 Malaysia: weekly forward report for the four recorded models to Telegram |
 
 - `scripts/autostart.ps1` registers the scanner task. The scanner task has a 5-minute time trigger: disable the task
   before stopping it, or it restarts under you.
 - A running task keeps using the code in its folder until it is restarted. Do not switch branches under it without
   stopping it first.
-- The recorder and the weekly report were moved to `f1891fb` on 2026-12-15 after the owner approved PR #10. PR #10 is now merged, so they need no move; later changes still need a stop, switch and restart.
+- PR #12 (record-only models `H_DONCHIAN` and `I_LDN_NY`, decision D32) was merged on 2026-12-15 by owner approval. The recorder was then stopped, switched to `781761e` and its task re-registered with `--record A_BBMA,A_BBMA_OA,H_DONCHIAN,I_LDN_NY` (database backed up first, no signals lost); the report folder was switched to the same commit. Later changes still need a stop, switch and restart (and `scripts/autostart_recorder.ps1` if the arguments change).
 - MT5 is read for market data only. Its server clock is NY+7. A large history export can stall the terminal.
 - The scanner folder is clean: the old untracked Model G / research files were deleted on 2026-12-15 (branch `wip-model-g` was deleted too).
 
@@ -43,7 +43,7 @@ recorded from commit 9bf72b8; `tests/test_live_parity.py` guards the live-versus
 ## Open items for the owner
 1. BBMA variant (`docs/BBMA_RULES.md`): the owner follows the Oma Ally BBMA (said 2026-12-15), so `oa_sop` (model `A_BBMA_OA`) is the intended variant. The recorder keeps recording both `A_BBMA` (repo_v1) and `A_BBMA_OA` for comparison; nothing is promoted to Telegram signals until forward evidence (item 4).
 2. Calendar feed: decided 2026-12-15 to keep the unofficial ForexFactory weekly feed and the 30 min before / 30 min after blackout. The MetaTrader5 Python API has no calendar functions; an MQL5 export script was offered and declined for now. The 30 min window is an estimate, not tuned: review it once forward data exists.
-3. Done: PR #10 approved and merged. Nothing needs moving.
+3. Done: PR #10 and PR #12 approved and merged; recorder and report folders are on `781761e`. `H_DONCHIAN` and `I_LDN_NY` are untested candidates with weak literature support (`docs/INDICATOR_RESEARCH.md`); judge them on forward data only, at least 30 closed trades per model and style, no tuning on the Dec 15 real data, no auto-promotion.
 4. Choose the final strategy from forward evidence: at least 30 closed trades per style first. The weekly report shows
    the count.
 5. Done: `wip-model-g` deleted 2026-12-15 (Model G was picked by searching the real data already used, so no evidence; not Oma Ally rules).
