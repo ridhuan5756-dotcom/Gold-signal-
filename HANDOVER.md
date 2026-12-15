@@ -4,7 +4,6 @@
 | Branch | What it is |
 |---|---|
 | `live-parity-real-data` | the official line: live-parity fixes, MT5, Telegram, auto-start, plus everything ported from `main` (signal revisions, regime walk-forward, research job, historical news and spread) and the short Telegram card |
-| `telegram-format` | already contained in `live-parity-real-data`; no folder uses it any more (scanner moved off it on 2026-12-16). Can be deleted |
 | `oa-sop-variant` | PR #10, merged into `live-parity-real-data` on 2026-12-15 (merge commit `0728a80`): A_BBMA_OA profile, the record-only forward recorder and the weekly forward report. The branch is kept only because the recorder and report folders were checked out from it; its code is already in the official line |
 | `main` | older line (PRs #1-#9); everything useful was ported. Do not start work from it |
 
@@ -24,7 +23,7 @@ No model is recommended (`reports/real_xauusd_6models.md`). Re-optimising did no
 ## Running it (Windows VPS)
 | Task | Folder | Code | Does |
 |---|---|---|---|
-| `GoldSignalScanner` | `C:\AI SIGNAL\Gold-signal-` | branch `live-parity-real-data` (moved from `telegram-format` on 2026-12-16 at the owner's request; database backed up first, restarted with the same arguments) | C_SMC and D_ASIA scalping, paper, Telegram |
+| `GoldSignalScanner` | `C:\AI SIGNAL\Gold-signal-` | branch `live-parity-real-data` (moved from the old `telegram-format` branch, now deleted, on 2026-12-16 at the owner's request; database backed up first, restarted with the same arguments) | C_SMC and D_ASIA scalping, paper, Telegram |
 | `GoldSignalRecorder` | `C:\AI SIGNAL\Gold-signal-forward` | commit `781761e` (merge of PR #12, official line) | records A_BBMA, A_BBMA_OA, H_DONCHIAN and I_LDN_NY, no Telegram signals |
 | `GoldSignalWeeklyReport` | `C:\AI SIGNAL\Gold-signal-report` | commit `781761e` (merge of PR #12, official line) | Sunday 18:00 Malaysia: weekly forward report for the four recorded models to Telegram |
 
