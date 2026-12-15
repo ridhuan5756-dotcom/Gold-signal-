@@ -141,9 +141,11 @@ aligned (+15 in zone mode); +5 mid-BB confluence; +5 Magic Extreme.
 
 ## Forward recording
 Judge `oa_sop` on **forward** data only; it was not tuned on the real history already reviewed, and nothing promotes a
-variant automatically. `--record` models are stored and tracked but never sent to Telegram:
+variant automatically. `--record` models are stored and tracked, and no signal or trade message is sent for them (they
+do appear, per model, in the daily / weekly summary). To record both profiles beside the normal scanner, in their own
+database:
 
-    python main.py scan --loop --record A_BBMA,A_BBMA_OA
+    .\scripts\record_profiles.ps1
 
 ## Open questions (from the research doc)
 The 5 MHV types S1 mentions but does not list; the official stop-loss rule; the exact reverse candle; whether Reentry
