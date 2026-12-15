@@ -30,16 +30,41 @@ class NewsFilter:
         self.cfg = cfg
         self.events = events
         self._fetched: pd.Timestamp | None = None
+        self._signature: tuple[int, int] | None = None  # of the shared file last read (provider "file")
         if events is None:
-            self._load()
+            if cfg.provider == "file":
+                self._reload_shared()
+            else:
+                self._load()
 
     def _load(self) -> None:
         if self.cfg.enabled and self.cfg.calendar_path and Path(self.cfg.calendar_path).exists():
             self.events = self.load_csv(self.cfg.calendar_path)
 
+    def _reload_shared(self) -> bool:
+        """Read a calendar that another process downloads; never writes it. True if it was (re)read.
+
+        A missing, half-written or broken file keeps the events already loaded and is tried again.
+        """
+        if not (self.cfg.enabled and self.cfg.calendar_path):
+            return False
+        try:
+            st = Path(self.cfg.calendar_path).stat()
+            signature = (st.st_mtime_ns, st.st_size)  # taken before reading: a write in progress is read again
+            if signature == self._signature:
+                return False
+            events = self.load_csv(self.cfg.calendar_path)
+        except (OSError, ValueError, KeyError):
+            return False
+        self.events, self._signature = events, signature
+        return True
+
     def refresh_if_due(self, now: pd.Timestamp) -> bool:
-        """Live use: re-download every `refresh_hours` when a provider is configured. True if it downloaded."""
+        """Live use: re-download every `refresh_hours` (provider "forexfactory"), or re-read the shared file
+        whenever it changes (provider "file"). True if the calendar was updated."""
         c = self.cfg
+        if c.provider == "file":
+            return self._reload_shared()
         if not c.enabled or c.provider != "forexfactory" or not c.calendar_path:
             return False
         if self._fetched is not None and now - self._fetched < pd.Timedelta(hours=c.refresh_hours):

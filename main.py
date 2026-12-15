@@ -78,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--csv", help="replay mode: use a CSV instead of MT5"); sc.add_argument("--csv-tf", default="M5")
     sc.add_argument("--models", help="comma-separated, overrides the config")
     sc.add_argument("--styles", help="SCALPING,INTRADAY (overrides the config)")
+    sc.add_argument("--record", help="comma-separated models recorded and tracked but never sent to Telegram")
     sc.add_argument("--paper", action="store_true", help="label every Telegram signal as an unproven test")
     op = sub.add_parser("optimise", help="walk-forward re-optimisation (report only)")
     op.add_argument("--model", required=True); op.add_argument("--style", default="SCALPING")
@@ -102,7 +103,20 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("telegram-test", help="send one test message")
     sub.add_parser("dashboard"); sub.add_parser("init-db")
     sm = sub.add_parser("summary"); sm.add_argument("--period", choices=["daily", "weekly"], default="daily"); sm.add_argument("--send", action="store_true")
+    fr = sub.add_parser("forward-report", help="compare A_BBMA with A_BBMA_OA from the recorder database (read-only)")
+    fr.add_argument("--db", default="data/forward_oa/gbi.db")
+    fr.add_argument("--send", action="store_true", help="send it to Telegram")
+    fr.add_argument("--env-file", help="where the Telegram token and chat id live, if not ./.env")
     args = p.parse_args(argv)
+
+    if args.cmd == "forward-report":  # before anything that could open a database for writing
+        from gbi.monitoring import forward
+        from gbi.telegram.notifier import TelegramNotifier
+        if args.env_file:
+            load_env_file(args.env_file)
+        load_env_file()
+        notifier = TelegramNotifier() if args.send else None
+        return forward.run(args.db, load_config(args.config).report_timezone, args.send, notifier)
 
     load_env_file()
     cfg = load_config(args.config)
@@ -142,6 +156,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "news-update":
         from gbi.news_filter import provider
         from gbi.news_filter.calendar import NewsFilter
+        if cfg.news.provider == "file":
+            print(f"this copy only reads {cfg.news.calendar_path}; run news-update in the copy that downloads it")
+            return 1
         if not provider.refresh(cfg.news.calendar_path):
             print("calendar download failed")
             return 1
@@ -273,11 +290,17 @@ def main(argv: list[str] | None = None) -> int:
         from gbi.reports.summary import export_csv, send_due_reports
         db = Database(cfg.db_path)
         journal_csv = Path(cfg.db_path).with_name("trades.csv")
+        record = tuple(args.record.split(",")) if args.record else ()
         scanner = Scanner(cfg, src, db, notifier, news, build_analyst(),
-                          stale_after_bars=None if args.csv else 3)
+                          stale_after_bars=None if args.csv else 3, record_only=record)
+        # fetch first: a fresh folder has no calendar file yet and would otherwise be reported inactive
+        if not args.csv and news.refresh_if_due(pd.Timestamp.now(tz="UTC")):
+            print("news calendar updated")
         if not news.check(pd.Timestamp.now(tz="UTC")).active:
             print("WARNING: news filter INACTIVE (no calendar) - news risk is NOT being checked", file=sys.stderr)
-        print(f"scanning {','.join(cfg.enabled_models)} / {','.join(cfg.enabled_styles)} - signal only, no orders")
+        print(f"scanning {','.join(scanner.strategies)} / {','.join(cfg.enabled_styles)} - signal only, no orders")
+        if record:
+            print(f"record only (never sent): {','.join(record)}")
         print(f"telegram: {'ON' if notifier.live else 'OFF (signals are only recorded; fill in .env)'}")
         while True:
             if service:  # a cycle stuck for 10 minutes kills the process; auto-start brings it back

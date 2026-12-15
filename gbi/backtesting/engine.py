@@ -15,7 +15,7 @@ from gbi.core import Direction, Signal
 from gbi.risk_management.manager import RiskManager
 from gbi.signal_engine.base import ResolvedStyle, Strategy
 from gbi.signal_engine.context import MarketContext, PreparedFrame
-from gbi.signal_engine.lifecycle import advance, open_trade, time_exit, with_bar_spread
+from gbi.signal_engine.lifecycle import open_trade, step, time_exit, trade_rules, with_bar_spread
 from gbi.core import Timeframe
 
 WARMUP = 250
@@ -56,6 +56,11 @@ def run_backtest(strategy: Strategy, style: ResolvedStyle, frames: dict[Timefram
     hi, lo, op, cl = (base.arr(k) for k in ("high", "low", "open", "close"))
     n = len(idx)
     spreads = base.arr("spread") if "spread" in base.df.columns else None
+    cols = {k: base.arr(k) for k in ("open", "high", "low", "close", "ma5h", "ma5l", "ma10h", "ma10l",
+                                     "bb_up", "bb_lo", "bb_mid")}
+
+    def candle(k: int) -> dict:
+        return {name: values[k] for name, values in cols.items()}
 
     def costs_at(k: int):
         return app.costs if spreads is None else with_bar_spread(app.costs, spreads[k])
@@ -78,18 +83,19 @@ def run_backtest(strategy: Strategy, style: ResolvedStyle, frames: dict[Timefram
             i += 1
             continue
         row = ctx.at(style.base_tf)
-        dec = risk.check(sig, bar_close, costs_at(i).spread, row["atr"], row["atr_ratio"])
+        rule, min_rr = trade_rules(sig.setup, app)
+        dec = risk.check(sig, bar_close, costs_at(i).spread, row["atr"], row["atr_ratio"], min_rr)
         if not dec.allowed:
             i += 1
             continue
-        st = open_trade(sig.direction, op[i + 1], sig.stop_loss, sig.tp1, sig.tp2, costs_at(i + 1), app.risk.min_rr)
+        st = open_trade(sig.direction, op[i + 1], sig.stop_loss, sig.tp1, sig.tp2, costs_at(i + 1), min_rr)
         if st is None:  # entry missed: price ran away / gapped
             i += 1
             continue
         risk.on_signal(bar_close)
         j, last = i + 1, min(n - 1, i + style.max_hold_bars)
         while j <= last:
-            advance(st, hi[j], lo[j], costs_at(j))
+            step(st, rule, candle(j), candle(j - 1), costs_at(j))
             if st.closed:
                 break
             j += 1

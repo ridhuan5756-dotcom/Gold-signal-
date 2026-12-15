@@ -10,6 +10,7 @@ enabled_models = ["A_BBMA", "B_HYBRID", "C_SMC"]
 enabled_styles = ["SCALPING", "INTRADAY"]
 
 [bbma]
+profile = "repo_v1"   # "oa_sop" = documented SOP rules (model A_BBMA / B_HYBRID); A_BBMA_OA is always oa_sop
 bb_period = 20
 bb_dev = 2.0
 ma_fast_period = 5
@@ -20,6 +21,25 @@ ma50_period = 50
 ma50_type = "ema"
 entry_setups = ["mhv", "reentry"]
 require_htf_alignment = true
+
+[bbma.oa]                            # used by profile oa_sop only
+entry_setups = ["reentry", "mhv", "extreme"]
+extreme_tp = "opp_ma5_touch"         # opp_ma5_touch | opp_ma5_ma10 | mid_bb_cap
+extreme_rr_filter = false
+mhv_require_csa = false
+mhv_exit = "mid_bb"                  # mid_bb | hold_while_outside
+mhv_rr_filter = false
+unfiltered_min_rr = 1.0              # minimum RR of Extreme / MHV while their rr_filter is off (assumed)
+reentry_prereq = "either"            # csak | csm | either | both
+reentry_zone = "ma5_ma10"            # ma5_ma10 | ma5_ma10_midbb | midbb_only
+reentry_entry_candle = "second"      # first_retest | second
+reentry_min_pullback = 3
+reentry_min_pullback_htf = 2
+reentry_only_in_zzl = false
+momentum_entry = false
+mtf_mode = "bias"                    # bias | htf_zone_ltf_trigger
+sl_mode = "bar5_atr"                 # bar5_atr | reverse_candle
+flat_band_atr = 2.0
 
 [risk]
 min_rr = 2.0
