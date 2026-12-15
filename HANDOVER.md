@@ -42,7 +42,7 @@ No model is recommended (`reports/real_xauusd_6models.md`). Re-optimising did no
 recorded from commit 9bf72b8; `tests/test_live_parity.py` guards the live-versus-backtest rules.
 
 ## Open items for the owner
-1. Confirm the BBMA variant (`docs/BBMA_RULES.md`): repo_v1 or oa_sop.
+1. BBMA variant (`docs/BBMA_RULES.md`): decided 2026-12-15 to keep recording both `repo_v1` (A_BBMA) and `oa_sop` (A_BBMA_OA) and choose later from forward evidence (see item 4). Nothing changes until then.
 2. Accept the unofficial calendar feed and the blackout window.
 3. Done: PR #10 approved and merged. Nothing needs moving.
 4. Choose the final strategy from forward evidence: at least 30 closed trades per style first. The weekly report shows
