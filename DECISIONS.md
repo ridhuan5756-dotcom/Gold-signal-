@@ -23,9 +23,15 @@
 | D19 | MT5 server clock is a setting, default NY+7 (follows US DST) | bar times are broker time; verified on Vantage: daily break always ends 01:00 server |
 | D20 | Each style is split over its own base-timeframe history | intraday (M15) has far more data than scalping (M5) |
 | D21 | Real runs use the broker's native H1/H4 bars | same bars the live scanner reads |
+| D22 | Per-bar spread = max(configured, recorded) | MT5 history records tight spreads; using it alone would flatter results |
+| D23 | Calendar download is opt-in (`news.provider`) | external source; the owner chooses it |
+| D24 | Regime-conditional parameter sets not built | with no proven edge they would mainly fit noise |
+
+D25. Unattended scanner: one instance (file lock), Telegram alerts after 3 failed cycles or 30 min without data while the
+market is open (holidays can raise a false alert), hang guard via `faulthandler`, restart by a 5-minute scheduled task.
 
 ## Decisions that need the OWNER
 1. Confirm/choose the BBMA variant (MA types, Reentry meaning, MHV/CSAK meaning, Zero Loss) - docs/BBMA_RULES.md.
 2. Provide real XAUUSD history (>=2 years M5, ideally broker export) - needed before any conclusion.
-3. Choose an economic-calendar source.
+3. Choose an economic-calendar source. (Done: ForexFactory weekly feed, enabled.)
 4. Final strategy selection (after seeing real-data report).

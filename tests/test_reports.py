@@ -1,3 +1,5 @@
+import datetime as dt
+
 import pandas as pd
 import pytest
 
@@ -70,3 +72,8 @@ def test_csv_lists_every_signal(tmp_path):
     out = pd.read_csv(export_csv(journal_db(), tmp_path / "trades.csv", KL))
     assert list(out["status"]) == ["TP2", "SL", "OPEN"]
     assert out["usd"].iloc[0] == pytest.approx(10.0) and out["usd"].iloc[1] == pytest.approx(-5.0)
+
+
+def test_report_with_no_signals_at_all():
+    text = build_report(Database(":memory:"), dt.date(2026, 12, 14), dt.date(2026, 12, 14), KL)
+    assert "Signal: 0 (BUY 0, SELL 0)" in text and "Tiada trade selesai" in text

@@ -34,3 +34,14 @@ out-of-sample cell was A_BBMA scalping (+0.125R, n=66), not significant and nega
 `compare --models`. Not enabled for the live scanner.
 **Result** (`reports/real_xauusd_6models.md`): NO MODEL RECOMMENDED. This data has now been looked at; judge any further
 change on new data (forward record, or older M5 history).
+
+## Session 4 - remaining roadmap items (72 tests passing)
+**Added:** opt-in economic calendar (`news.provider`, US news only), `signals` / `cancel` / `note`, recorded per-bar
+spread, `optimise` (walk-forward re-optimisation), `drift` (live vs last backtest, also in the weekly report).
+**Results on Vantage data:** per-bar spread changes little (M5 median 0.21, floor 0.30). Re-optimising did not produce an
+edge: C_SMC scalping +0.007R (configured -0.064R); D_ASIA -0.086R (configured -0.015R).
+`reports/real_xauusd_report.md` (3 models) is superseded by `reports/real_xauusd_6models.md`.
+**Calendar:** enabled with owner approval (`news.provider = "forexfactory"`).
+**Bug fixed:** the daily report crashed (`KeyError: side`) and retried every 30 s while no signal had ever been recorded.
+**Auto-start and alerts:** scheduled task `GoldSignalScanner` registered with owner approval; health alerts added.
+**Open:** BBMA variant (owner asked for research and a settings search).

@@ -7,3 +7,6 @@ __pycache__/
 logs/*.log
 data/*.csv
 data/*.db
+logs/
+data/heartbeat.txt
+data/scanner.lock

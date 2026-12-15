@@ -58,6 +58,7 @@ def render_markdown(c: Comparison, synthetic: bool) -> str:
     L += ["", "## Caveats", "", "- Candle-based simulation: intrabar order of SL/TP is unknown; SL is assumed first (conservative).",
           "- BBMA rule variants are assumptions (docs/BBMA_RULES.md); a different variant is a different strategy and must be re-tested.",
           "- News filter is not applied in backtests unless a historical calendar is supplied.",
+          "- Spread per bar is the recorded one where it exceeds the configured floor; real fills can still be worse.",
           "- Past performance on any dataset does not guarantee future results. The owner makes the final strategy decision."]
     return "\n".join(L)
 

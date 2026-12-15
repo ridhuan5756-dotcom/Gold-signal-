@@ -6,16 +6,18 @@
 - [x] SQLite immutable signal history + events + outcomes
 - [x] Telegram format, events (TP/SL/cancel/update/expiry), daily/weekly summaries (CLI)
 - [x] Text dashboard
-- [ ] Live run on a Windows MT5 terminal (cannot be tested in the Linux sandbox)
+- [x] Live run on a Windows MT5 terminal (Vantage, record-only, Telegram + daily/weekly reports)
 ## V2 - intelligence & filtering
 - [x] Market-structure engine, Model B/C, risk gate, news filter framework, AI analyst (rule-based + optional LLM)
 - [x] Backtester, metrics, bootstrap significance, cost sensitivity
-- [ ] Real economic-calendar provider
-- [ ] Signal-cancel command & manual update CLI
-- [ ] Spread from historical bid/ask instead of constant
+- [x] Economic-calendar provider (ForexFactory weekly feed; off until enabled)
+- [x] Signal-cancel command & manual update CLI
+- [x] Recorded per-bar spread, with the configured spread as floor
 ## V3 - research
 - [x] Train/val/test with purging, walk-forward windows, comparison report, optimiser harness, promotion gate
-- [ ] Walk-forward *re-optimisation* loop (windows exist; per-window parameter selection not wired)
+- [x] Walk-forward re-optimisation loop (`optimise`, report only)
 - [ ] Regime-conditional parameter sets
-- [ ] Scheduled research job + continuous live-vs-backtest drift monitor
+- [x] Live-vs-backtest drift monitor (`drift`, and in the weekly report)
+- [x] Scanner auto-start (Windows scheduled task, `scripts/autostart.ps1`) with Telegram health alerts
+- [ ] Scheduled research job
 ## Later: PostgreSQL, web dashboard, TP-management variants (BE after TP1 / Zero Loss), Model variants per BBMA teacher.

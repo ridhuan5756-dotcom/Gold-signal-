@@ -18,7 +18,7 @@ from gbi.news_filter.calendar import NewsFilter
 from gbi.risk_management.manager import RiskManager
 from gbi.signal_engine.base import Strategy, resolve_style
 from gbi.signal_engine.context import MarketContext
-from gbi.signal_engine.lifecycle import advance, open_trade, time_exit
+from gbi.signal_engine.lifecycle import advance, open_trade, time_exit, with_bar_spread
 from gbi.signal_engine.models import build_strategy
 from gbi.signal_engine.pipeline import prepare_frames
 from gbi.telegram.notifier import TelegramNotifier
@@ -36,6 +36,7 @@ class Scanner:
         self.stale_after_bars = stale_after_bars  # live only: no new signals from old candles
         self.strategies: dict[str, Strategy] = {m: build_strategy(m, app) for m in app.enabled_models}
         self._last_bar: dict[Style, pd.Timestamp] = {}
+        self.last_close: pd.Timestamp | None = None  # for the health monitor
 
     def run_once(self) -> list[str]:
         """One scan cycle. Returns human-readable log lines (signals and NO TRADE reasons)."""
@@ -46,7 +47,7 @@ class Scanner:
             frames = prepare_frames(raw, self.app)
             base = frames[style.base_tf]
             last_open = base.df.index[-1]
-            now = last_open + style.base_tf.delta
+            now = self.last_close = last_open + style.base_tf.delta
             self._track_open(frames, now)
             if self._last_bar.get(style.style) == last_open:
                 continue  # already evaluated this closed bar
@@ -110,8 +111,10 @@ class Scanner:
             bars = f.df[f.df.index >= created]
             if bars.empty:
                 continue
+            costs = ([with_bar_spread(self.app.costs, x) for x in bars["spread"]] if "spread" in bars.columns
+                     else [self.app.costs] * len(bars))
             st = open_trade(Direction(s["direction"]), bars["open"].iloc[0], s["stop_loss"], s["tp1"], s["tp2"],
-                            self.app.costs, self.app.risk.min_rr)
+                            costs[0], self.app.risk.min_rr)
             if st is None:
                 self._event(sid, "CANCELLED", None, "entry missed: price moved too far before the next bar", now)
                 continue
@@ -122,11 +125,11 @@ class Scanner:
             max_hold = resolve_style(self.app, Style(s["style"])).max_hold_bars
             for held, (t, b) in enumerate(bars.iloc[:max_hold].iterrows(), start=1):
                 ts = t + tf.delta
-                for ev in advance(st, b["high"], b["low"], self.app.costs):
+                for ev in advance(st, b["high"], b["low"], costs[held - 1]):
                     price = {"TP1": s["tp1"], "TP2": s["tp2"], "SL": s["stop_loss"]}[ev]
                     self._event(sid, ev, price, f"{ev} reached", ts)
                 if not st.closed and held == max_hold:
-                    time_exit(st, b["close"], self.app.costs)
+                    time_exit(st, b["close"], costs[held - 1])
                     self._event(sid, "TIME", float(st.exit_price), "maximum holding time reached", ts)
                 if st.closed:
                     self.db.record_outcome(sid, st.exit_reason, float(st.r_multiple()), ts, st.tp1_hit,

@@ -172,6 +172,13 @@ class Database:
         self.con.commit()
         return int(rid)
 
+    def latest_backtest_r(self, model: str, style: str) -> list[float]:
+        row = self.con.execute("SELECT MAX(id) FROM backtest_runs WHERE model=? AND style=?", (model, style)).fetchone()
+        if row[0] is None:
+            return []
+        return [float(json.loads(t[0])["r"]) for t in
+                self.con.execute("SELECT trade_json FROM backtest_trades WHERE run_id=?", (row[0],))]
+
     def save_params(self, version: str, params: Any, approved_by: str | None = None) -> None:
         self.con.execute("INSERT OR IGNORE INTO strategy_params VALUES(?,?,?,?)",
                          (version, json.dumps(params, default=str), pd.Timestamp.now(tz="UTC").isoformat(), approved_by))

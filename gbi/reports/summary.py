@@ -11,6 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 from gbi.database.db import Database
+from gbi.monitoring.drift import drift_lines
 
 DAYS = ["Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu", "Ahad"]
 MAX_LINES = 25  # keeps a message under Telegram's size limit
@@ -65,12 +66,13 @@ def build_report(db: Database, first: dt.date, last: dt.date, tz: str) -> str:
     weekly = first != last
     title = (f"LAPORAN MINGGUAN {first:%d/%m} - {last:%d/%m}" if weekly
              else f"LAPORAN HARIAN {DAYS[first.weekday()]} {first:%d/%m/%Y}")
-    issued = j[j["day"].map(lambda d: first <= d <= last)]
-    closed = j[j["closed_day"].map(lambda d: d is not None and d == d and first <= d <= last)]
+    # astype(bool): with no signals at all, an empty object mask would select zero columns instead of zero rows
+    issued = j[j["day"].map(lambda d: first <= d <= last).astype(bool)]
+    closed = j[j["closed_day"].map(lambda d: d is not None and d == d and first <= d <= last).astype(bool)]
     out = [f"<b>{title}</b>", "Mod ujian - bukan duit sebenar", "",
            f"Signal: {len(issued)} (BUY {int((issued['side'] == 'BUY').sum())}, SELL {int((issued['side'] == 'SELL').sum())})",
            f"Trade selesai: {len(closed)}  |  Masih terbuka: {int((j['status'] == 'OPEN').sum())}  |  "
-           f"Entry terlepas: {int((issued['status'] == 'CANCELLED').sum())}"]
+           f"Dibatalkan: {int((issued['status'] == 'CANCELLED').sum())}"]
     if closed.empty:
         out.append("Tiada trade selesai dalam tempoh ini.")
         return "\n".join(out)
@@ -81,6 +83,9 @@ def build_report(db: Database, first: dt.date, last: dt.date, tz: str) -> str:
         out += ["", "<b>Ikut hari</b>"]
         for day, g in closed.groupby("closed_day"):
             out.append(f"{DAYS[day.weekday()]} {day:%d/%m}: {len(g)} trade, {_money(g['r'].sum(), g['usd'].sum(min_count=1))}")
+        drift = drift_lines(db)
+        if drift:
+            out += ["", "<b>Live lawan backtest</b>", *(html.escape(x) for x in drift)]
     else:
         out += ["", "<b>Senarai trade</b> (masa signal)"]
         for _, t in closed.head(MAX_LINES).iterrows():

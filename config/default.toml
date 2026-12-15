@@ -35,4 +35,5 @@ slippage = 0.05
 
 [news]
 enabled = true
-calendar_path = ""          # empty => news filter INACTIVE and reported as such
+calendar_path = "data/calendar.csv"   # no file => news filter INACTIVE and reported as such
+provider = "forexfactory"                   # "forexfactory" = download the weekly calendar automatically

@@ -111,7 +111,10 @@ class MT5Source(DataSource):
             raise RuntimeError(f"No rates for {self.symbol} {tf.value}: {self._mt5.last_error()}")
         df = pd.DataFrame(rates)
         df["time"] = server_to_utc(pd.DatetimeIndex(pd.to_datetime(df["time"], unit="s")), self.server_clock)
-        df = df.set_index("time").rename(columns={"tick_volume": "volume"})[OHLCV]
+        df = df.set_index("time").rename(columns={"tick_volume": "volume"})
+        if "spread" in df.columns:  # MT5 gives it in points
+            df["spread"] = df["spread"] * self._mt5.symbol_info(self.symbol).point
+        df = df[[c for c in (*OHLCV, "spread") if c in df.columns]]
         return validate_ohlcv(df.iloc[:-1])  # drop the still-forming bar: closed candles only
 
     def spread(self) -> float | None:  # pragma: no cover

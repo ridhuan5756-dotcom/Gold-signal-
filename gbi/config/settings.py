@@ -91,12 +91,15 @@ class RiskConfig:
 class CostConfig:
     spread: float = 0.30  # USD per ounce, applied identically to all models
     slippage: float = 0.05
+    bar_spread_mult: float = 1.0  # scales the recorded per-bar spread, when the data has one
 
 
 @dataclass
 class NewsConfig:
     enabled: bool = True
     calendar_path: str = ""
+    provider: str = "none"  # "forexfactory" downloads the weekly calendar into calendar_path
+    refresh_hours: float = 6.0
     blackout_before_min: int = 30
     blackout_after_min: int = 30
     keywords: list[str] = field(default_factory=lambda: [

@@ -65,6 +65,7 @@ def run_comparison(raw: dict[Timeframe, pd.DataFrame], app: AppConfig, data_labe
                 a2 = copy.deepcopy(app)
                 a2.costs.spread *= mult
                 a2.costs.slippage *= mult
+                a2.costs.bar_spread_mult *= mult
                 t2 = trades_df(run_backtest(build_strategy(model, a2), style, frames, a2))
                 tt = select_trades(t2, seg.test) if len(t2) else t2
                 cs[f"x{mult:g}"] = float(tt["r"].mean()) if len(tt) else float("nan")

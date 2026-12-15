@@ -1,7 +1,7 @@
 """Single source of truth for how an open signal resolves on each new bar (live AND backtest)."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from gbi.config.settings import CostConfig
 from gbi.core import Direction
@@ -31,6 +31,17 @@ class TradeState:
 def fill_entry(direction: Direction, next_open: float, costs: CostConfig) -> float:
     """BUY fills at ask(+slippage); SELL at bid(-slippage). Raw OHLC is treated as BID."""
     return next_open + costs.spread + costs.slippage if direction is Direction.BUY else next_open - costs.slippage
+
+
+def with_bar_spread(costs: CostConfig, bar_spread: float | None) -> CostConfig:
+    """Costs for one bar: the recorded spread when it is wider than the configured floor.
+
+    MT5 history tends to record a bar's tightest spread, so it may only ever make costs worse.
+    """
+    if bar_spread is None or bar_spread != bar_spread:
+        return costs
+    spread = max(costs.spread, float(bar_spread) * costs.bar_spread_mult)
+    return costs if spread == costs.spread else replace(costs, spread=spread)
 
 
 def open_trade(direction: Direction, next_open: float, sl: float, tp1: float, tp2: float, costs: CostConfig,

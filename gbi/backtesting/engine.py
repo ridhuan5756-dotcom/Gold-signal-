@@ -15,7 +15,7 @@ from gbi.core import Direction, Signal
 from gbi.risk_management.manager import RiskManager
 from gbi.signal_engine.base import ResolvedStyle, Strategy
 from gbi.signal_engine.context import MarketContext, PreparedFrame
-from gbi.signal_engine.lifecycle import advance, open_trade, time_exit
+from gbi.signal_engine.lifecycle import advance, open_trade, time_exit, with_bar_spread
 from gbi.core import Timeframe
 
 WARMUP = 250
@@ -55,6 +55,11 @@ def run_backtest(strategy: Strategy, style: ResolvedStyle, frames: dict[Timefram
     idx = base.df.index
     hi, lo, op, cl = (base.arr(k) for k in ("high", "low", "open", "close"))
     n = len(idx)
+    spreads = base.arr("spread") if "spread" in base.df.columns else None
+
+    def costs_at(k: int):
+        return app.costs if spreads is None else with_bar_spread(app.costs, spreads[k])
+
     ctx = MarketContext(frames, instrument=app.instrument, spread=app.costs.spread)
     risk = RiskManager(app.risk)
     trades: list[Trade] = []
@@ -70,24 +75,24 @@ def run_backtest(strategy: Strategy, style: ResolvedStyle, frames: dict[Timefram
             i += 1
             continue
         row = ctx.at(style.base_tf)
-        dec = risk.check(sig, bar_close, app.costs.spread, row["atr"], row["atr_ratio"])
+        dec = risk.check(sig, bar_close, costs_at(i).spread, row["atr"], row["atr_ratio"])
         if not dec.allowed:
             i += 1
             continue
-        st = open_trade(sig.direction, op[i + 1], sig.stop_loss, sig.tp1, sig.tp2, app.costs, app.risk.min_rr)
+        st = open_trade(sig.direction, op[i + 1], sig.stop_loss, sig.tp1, sig.tp2, costs_at(i + 1), app.risk.min_rr)
         if st is None:  # entry missed: price ran away / gapped
             i += 1
             continue
         risk.on_signal(bar_close)
         j, last = i + 1, min(n - 1, i + style.max_hold_bars)
         while j <= last:
-            advance(st, hi[j], lo[j], app.costs)
+            advance(st, hi[j], lo[j], costs_at(j))
             if st.closed:
                 break
             j += 1
         if not st.closed:
             j = last
-            time_exit(st, cl[j], app.costs)
+            time_exit(st, cl[j], costs_at(j))
         r = st.r_multiple()
         exit_close = idx[j] + style.base_tf.delta
         risk.on_outcome(exit_close, r)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import faulthandler
 import logging
 import os
 import sys
@@ -43,6 +44,9 @@ def _mt5_source(cfg):
 
 
 def main(argv: list[str] | None = None) -> int:
+    if sys.stdout is None:  # pythonw (scheduled auto-start) has no console
+        Path("logs").mkdir(exist_ok=True)
+        sys.stdout = sys.stderr = open("logs/scanner.out", "a", buffering=1, encoding="utf-8")
     p = argparse.ArgumentParser(prog="gbi", description=__doc__)
     p.add_argument("--config", default="config/default.toml")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -61,6 +65,16 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--models", help="comma-separated, overrides the config")
     sc.add_argument("--styles", help="SCALPING,INTRADAY (overrides the config)")
     sc.add_argument("--paper", action="store_true", help="label every Telegram signal as an unproven test")
+    op = sub.add_parser("optimise", help="walk-forward re-optimisation (report only)")
+    op.add_argument("--model", required=True); op.add_argument("--style", default="SCALPING")
+    op.add_argument("--data-dir"); op.add_argument("--csv"); op.add_argument("--csv-tf", default="M5")
+    op.add_argument("--bars", type=int, default=40000); op.add_argument("--seed", type=int, default=7)
+    op.add_argument("--out", default="reports/walkforward.md")
+    sub.add_parser("drift", help="compare live results with the last backtest")
+    sub.add_parser("news-update", help="download the economic calendar now and show what is coming")
+    sub.add_parser("signals", help="list open signals")
+    cx = sub.add_parser("cancel", help="cancel an open signal"); cx.add_argument("id"); cx.add_argument("--note", default="cancelled by owner")
+    nt = sub.add_parser("note", help="attach an update to a signal"); nt.add_argument("id"); nt.add_argument("text")
     sub.add_parser("telegram-setup", help="list chat ids that wrote to your bot")
     sub.add_parser("telegram-test", help="send one test message")
     sub.add_parser("dashboard"); sub.add_parser("init-db")
@@ -81,6 +95,42 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{name}: {len(df)} bars {df.index[0]:%Y-%m-%d} -> {df.index[-1]:%Y-%m-%d} (UTC)")
         src.close()
         return 0
+    if args.cmd == "drift":
+        from gbi.monitoring.drift import drift_lines
+        print("\n".join(drift_lines(Database(cfg.db_path))) or "no closed live trades yet")
+        return 0
+    if args.cmd == "optimise":
+        from gbi.core import Style
+        from gbi.research_engine.walkforward import render, walk_forward_optimise
+        raw, label, _ = _raw_frames(args, cfg)
+        text = render(walk_forward_optimise(raw, cfg, args.model, Style(args.style))) + f"\n\nData: {label}\n"
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(text)
+        return 0
+    if args.cmd == "news-update":
+        from gbi.news_filter import provider
+        from gbi.news_filter.calendar import NewsFilter
+        if not provider.refresh(cfg.news.calendar_path):
+            print("calendar download failed")
+            return 1
+        f = NewsFilter(cfg.news)
+        now = pd.Timestamp.now(tz="UTC")
+        for _, e in f.events[f.events["time_utc"] >= now].iterrows():
+            if f._relevant(e["title"], e["currency"], e["impact"]):
+                print(f"{e['time_utc'].tz_convert(cfg.report_timezone):%a %d/%m %H:%M}  {e['title']}")
+        return 0
+    if args.cmd in ("signals", "cancel", "note"):
+        from gbi.signal_engine import manage
+        from gbi.telegram.notifier import TelegramNotifier
+        db = Database(cfg.db_path)
+        if args.cmd == "signals":
+            print(manage.list_open(db, cfg.report_timezone))
+            return 0
+        event, note = ("CANCELLED", args.note) if args.cmd == "cancel" else ("UPDATED", args.text)
+        ok, message = manage.add_owner_event(db, TelegramNotifier(), args.id, event, note, pd.Timestamp.now(tz="UTC"))
+        print(message)
+        return 0 if ok else 1
     if args.cmd in ("telegram-setup", "telegram-test"):
         from gbi.telegram.notifier import TelegramNotifier, recent_chats
         token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
@@ -123,6 +173,10 @@ def main(argv: list[str] | None = None) -> int:
         raw, label, synth = _raw_frames(args, cfg)
         res = run_comparison(raw, cfg, label)
         path = write_report(res, args.out, synth)
+        if not synth:  # baseline for the live-vs-backtest monitor
+            db = Database(cfg.db_path)
+            for cell in res.cells:
+                db.save_backtest(cell.model, cell.style, label, {}, cell.seg["test"], cell.trades_all.to_dict("records"))
         for style, rec in res.recommendation.items():
             print(f"{style}: {rec}")
         print(f"report: {path}")
@@ -132,10 +186,16 @@ def main(argv: list[str] | None = None) -> int:
         from gbi.signal_engine.scanner import Scanner
         from gbi.telegram.notifier import TelegramNotifier
         from gbi.ai_analyst.analyst import build_analyst
-        if args.csv:
-            src = CSVSource(args.csv, Timeframe.parse(args.csv_tf))
-        else:
-            src = _mt5_source(cfg)
+        from gbi.monitoring import health
+        service = args.loop and not args.csv  # the unattended mode: one copy only, with alerts and a hang guard
+        heartbeat = Path(cfg.db_path).with_name("heartbeat.txt")
+        if service:
+            lock = health.single_instance(heartbeat.with_name("scanner.lock"))
+            if lock is None:
+                print("another scanner is already running - not starting a second one")
+                return 1
+            Path("logs").mkdir(exist_ok=True)
+            hang_log = open("logs/hang.log", "a")
         if args.models:
             cfg.enabled_models = args.models.split(",")
         if args.styles:
@@ -143,6 +203,22 @@ def main(argv: list[str] | None = None) -> int:
         banner = "UJIAN SAHAJA - strategi belum proven, jangan trade duit sebenar" if args.paper else ""
         news = NewsFilter(cfg.news)
         notifier = TelegramNotifier(banner=banner)
+        monitor = health.HealthMonitor(lambda text: notifier.send(text))
+        if service:
+            notifier.send(health.start_message(heartbeat, pd.Timestamp.now(tz="UTC")))
+        if args.csv:
+            src = CSVSource(args.csv, Timeframe.parse(args.csv_tf))
+        else:
+            while True:
+                try:
+                    src = _mt5_source(cfg)
+                    break
+                except Exception as exc:  # e.g. MT5 still starting after a reboot
+                    if not args.loop:
+                        raise
+                    log.error("MT5 not ready (%s: %s) - retrying", type(exc).__name__, exc)
+                    monitor.failed(pd.Timestamp.now(tz="UTC"), f"MT5: {exc}")
+                    time.sleep(args.interval)
         from gbi.reports.summary import export_csv, send_due_reports
         db = Database(cfg.db_path)
         journal_csv = Path(cfg.db_path).with_name("trades.csv")
@@ -153,12 +229,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"scanning {','.join(cfg.enabled_models)} / {','.join(cfg.enabled_styles)} - signal only, no orders")
         print(f"telegram: {'ON' if notifier.live else 'OFF (signals are only recorded; fill in .env)'}")
         while True:
+            if service:  # a cycle stuck for 10 minutes kills the process; auto-start brings it back
+                faulthandler.dump_traceback_later(600, exit=True, file=hang_log)
+            if not args.csv and news.refresh_if_due(pd.Timestamp.now(tz="UTC")):
+                print("news calendar updated")
             if not scanner.notifier.live:  # token added while running
                 load_env_file()
                 scanner.notifier = TelegramNotifier(banner=banner)
                 if scanner.notifier.live:
                     print("telegram: ON")
                     scanner.notifier.send("Gold signal scanner connected (record-only test mode).")
+                    notifier = scanner.notifier
             try:
                 for line in scanner.run_once():
                     print(f"{pd.Timestamp.now(tz='UTC'):%H:%M:%S}Z {line}")
@@ -169,14 +250,19 @@ def main(argv: list[str] | None = None) -> int:
                     export_csv(db, journal_csv, cfg.report_timezone)
                 except PermissionError:
                     pass  # open in Excel; written again on the next cycle
+                if service:
+                    monitor.ok(pd.Timestamp.now(tz="UTC"), scanner.last_close)
             except Exception as exc:
                 if not args.loop:
                     raise
                 log.error("scan failed (%s: %s) - retrying", type(exc).__name__, exc)
+                monitor.failed(pd.Timestamp.now(tz="UTC"), f"{type(exc).__name__}: {exc}")
                 if hasattr(src, "reconnect"):
                     src.reconnect()
             if not args.loop:
                 return 0
+            if service:
+                heartbeat.write_text(pd.Timestamp.now(tz="UTC").isoformat())
             sys.stdout.flush()
             time.sleep(args.interval)
     return 1

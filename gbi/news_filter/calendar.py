@@ -7,6 +7,7 @@ from pathlib import Path
 import pandas as pd
 
 from gbi.config.settings import NewsConfig
+from gbi.news_filter import provider
 
 INACTIVE_MSG = "NEWS FILTER INACTIVE - no economic calendar loaded; news risk was NOT checked"
 
@@ -28,8 +29,25 @@ class NewsFilter:
     def __init__(self, cfg: NewsConfig, events: pd.DataFrame | None = None):
         self.cfg = cfg
         self.events = events
-        if events is None and cfg.enabled and cfg.calendar_path and Path(cfg.calendar_path).exists():
-            self.events = self.load_csv(cfg.calendar_path)
+        self._fetched: pd.Timestamp | None = None
+        if events is None:
+            self._load()
+
+    def _load(self) -> None:
+        if self.cfg.enabled and self.cfg.calendar_path and Path(self.cfg.calendar_path).exists():
+            self.events = self.load_csv(self.cfg.calendar_path)
+
+    def refresh_if_due(self, now: pd.Timestamp) -> bool:
+        """Live use: re-download every `refresh_hours` when a provider is configured. True if it downloaded."""
+        c = self.cfg
+        if not c.enabled or c.provider != "forexfactory" or not c.calendar_path:
+            return False
+        if self._fetched is not None and now - self._fetched < pd.Timedelta(hours=c.refresh_hours):
+            return False
+        self._fetched = now  # also after a failure, so the source is not hammered
+        ok = provider.refresh(c.calendar_path)
+        self._load()
+        return ok
 
     @staticmethod
     def load_csv(path: str | Path) -> pd.DataFrame:
@@ -38,9 +56,11 @@ class NewsFilter:
         return df.sort_values("time_utc").reset_index(drop=True)
 
     def _relevant(self, title: str, currency: str, impact: str) -> bool:
-        if str(impact).lower() != "high" and not any(k.lower() in title.lower() for k in self.cfg.keywords):
+        """Gold reacts to US news: high impact, or a listed keyword that is not rated low."""
+        if str(currency).upper() != "USD":
             return False
-        return str(currency).upper() == "USD" or any(k.lower() in title.lower() for k in self.cfg.keywords)
+        impact = str(impact).lower()
+        return impact == "high" or (impact != "low" and any(k.lower() in title.lower() for k in self.cfg.keywords))
 
     def check(self, now: pd.Timestamp) -> NewsStatus:
         if not self.cfg.enabled:

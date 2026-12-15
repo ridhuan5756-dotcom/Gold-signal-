@@ -22,7 +22,7 @@ Range 2025-07-17 -> 2026-12-14. Train ..2026-04-01; validation ..2026-07-13; **o
 | D_ASIA | train | 95 | 37% | 0.84 | -0.092 | 18.4 |
 | D_ASIA | val | 33 | 36% | 0.76 | -0.146 | 8.4 |
 | D_ASIA | test | 48 | 48% | 1.30 | +0.145 | 5.7 |
-| E_PULLBACK | train | 635 | 37% | 0.94 | -0.034 | 43.8 |
+| E_PULLBACK | train | 633 | 37% | 0.93 | -0.040 | 45.7 |
 | E_PULLBACK | val | 256 | 36% | 0.98 | -0.015 | 15.9 |
 | E_PULLBACK | test | 381 | 37% | 1.10 | +0.063 | 27.9 |
 | F_SWEEP | train | 58 | 29% | 0.81 | -0.138 | 13.9 |
@@ -80,7 +80,7 @@ Range 2022-09-20 -> 2026-12-14. Train ..2024-11-01; validation ..2025-09-06; **o
 | D_ASIA | test | 162 | 36% | 1.10 | +0.063 | 20.6 |
 | E_PULLBACK | train | 744 | 33% | 0.91 | -0.060 | 67.1 |
 | E_PULLBACK | val | 284 | 37% | 1.14 | +0.088 | 16.9 |
-| E_PULLBACK | test | 476 | 34% | 1.00 | +0.000 | 35.6 |
+| E_PULLBACK | test | 476 | 34% | 1.00 | +0.001 | 35.6 |
 | F_SWEEP | train | 186 | 24% | 0.60 | -0.304 | 60.7 |
 | F_SWEEP | val | 69 | 48% | 1.78 | +0.410 | 4.1 |
 | F_SWEEP | test | 100 | 36% | 1.10 | +0.066 | 10.1 |
@@ -91,7 +91,7 @@ Range 2022-09-20 -> 2026-12-14. Train ..2024-11-01; validation ..2025-09-06; **o
 | B_HYBRID | -0.372 | [-0.863, +0.281] | 1.000 | INSUFFICIENT DATA (n=27 < 30) |
 | C_SMC | +0.138 | [-0.191, +0.490] | 0.219 | POSITIVE BUT NOT STATISTICALLY SIGNIFICANT |
 | D_ASIA | +0.063 | [-0.151, +0.280] | 0.278 | POSITIVE BUT NOT STATISTICALLY SIGNIFICANT |
-| E_PULLBACK | +0.000 | [-0.126, +0.130] | 0.486 | POSITIVE BUT NOT STATISTICALLY SIGNIFICANT |
+| E_PULLBACK | +0.001 | [-0.126, +0.131] | 0.484 | POSITIVE BUT NOT STATISTICALLY SIGNIFICANT |
 | F_SWEEP | +0.066 | [-0.212, +0.341] | 0.312 | POSITIVE BUT NOT STATISTICALLY SIGNIFICANT |
 
 **Transaction-cost sensitivity (OOS expectancy R at cost multiple):**
@@ -101,8 +101,8 @@ Range 2022-09-20 -> 2026-12-14. Train ..2024-11-01; validation ..2025-09-06; **o
 | A_BBMA | -0.157 | -0.155 | -0.097 | n/a |
 | B_HYBRID | -0.335 | -0.372 | -0.313 | n/a |
 | C_SMC | +0.157 | +0.138 | +0.109 | n/a |
-| D_ASIA | +0.080 | +0.063 | +0.061 | n/a |
-| E_PULLBACK | +0.028 | +0.000 | -0.014 | n/a |
+| D_ASIA | +0.081 | +0.063 | +0.061 | n/a |
+| E_PULLBACK | +0.029 | +0.001 | -0.013 | n/a |
 | F_SWEEP | +0.070 | +0.066 | -0.027 | n/a |
 
 **Walk-forward windows (fixed rules, expectancy R per consecutive window):**
@@ -192,7 +192,7 @@ TREND_DOWN      32     0.438          1.142         0.073    2.330
 
 ```
        setup  trades  win_rate  profit_factor  expectancy_r  total_r
-EMA-PULLBACK    1272     0.369          0.998        -0.001   -1.584
+EMA-PULLBACK    1270     0.369          0.993        -0.004   -5.565
 ```
 
 **E_PULLBACK/SCALPING by regime**
@@ -200,9 +200,9 @@ EMA-PULLBACK    1272     0.369          0.998        -0.001   -1.584
 ```
     regime  trades  win_rate  profit_factor  expectancy_r  total_r
 TREND_DOWN      18     0.444          1.496         0.278    4.997
-  TREND_UP      24     0.458          1.368         0.191    4.584
+  TREND_UP      23     0.435          1.207         0.112    2.584
   VOLATILE      40     0.450          1.139         0.060    2.409
-     RANGE    1190     0.364          0.981        -0.011  -13.573
+     RANGE    1189     0.363          0.979        -0.013  -15.555
 ```
 
 **F_SWEEP/SCALPING by setup**
@@ -296,7 +296,7 @@ TREND_DOWN      99     0.283          0.750        -0.170  -16.858
 
 ```
        setup  trades  win_rate  profit_factor  expectancy_r  total_r
-EMA-PULLBACK    1504      0.34           0.98        -0.013   -19.94
+EMA-PULLBACK    1504      0.34           0.98        -0.013  -19.607
 ```
 
 **E_PULLBACK/INTRADAY by regime**
@@ -304,7 +304,7 @@ EMA-PULLBACK    1504      0.34           0.98        -0.013   -19.94
 ```
     regime  trades  win_rate  profit_factor  expectancy_r  total_r
 TREND_DOWN      31     0.387          1.208         0.124    3.830
-     RANGE    1383     0.343          0.996        -0.003   -3.746
+     RANGE    1383     0.343          0.996        -0.002   -3.412
   VOLATILE      38     0.368          0.926        -0.042   -1.588
   TREND_UP      52     0.212          0.545        -0.355  -18.436
 ```
@@ -376,4 +376,5 @@ TREND_DOWN      49     0.286          0.806        -0.138   -6.767
 - Candle-based simulation: intrabar order of SL/TP is unknown; SL is assumed first (conservative).
 - BBMA rule variants are assumptions (docs/BBMA_RULES.md); a different variant is a different strategy and must be re-tested.
 - News filter is not applied in backtests unless a historical calendar is supplied.
+- Spread per bar is the recorded one where it exceeds the configured floor; real fills can still be worse.
 - Past performance on any dataset does not guarantee future results. The owner makes the final strategy decision.
