@@ -44,7 +44,7 @@ if ($Calendar) { $settingsLines += "GBI_SHARED_CALENDAR=$Calendar" }
 $pythonw = Join-Path (Split-Path (Get-Command python).Source) 'pythonw.exe'
 $user = "$env:USERDOMAIN\$env:USERNAME"
 $action = New-ScheduledTaskAction -Execute $pythonw -WorkingDirectory $root `
-    -Argument "main.py scan --loop --paper --interval 60 --models A_BBMA_OA --record A_BBMA,A_BBMA_OA"
+    -Argument "main.py scan --loop --paper --interval 60 --models A_BBMA_OA --record A_BBMA,A_BBMA_OA,H_DONCHIAN,I_LDN_NY"
 $triggers = @(
     (New-ScheduledTaskTrigger -AtLogOn -User $user),
     (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5))

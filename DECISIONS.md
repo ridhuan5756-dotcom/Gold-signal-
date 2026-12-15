@@ -40,6 +40,7 @@ Ported from `main` (renumbered here):
 | D29 | Regime-conditional walk-forward is a report; "better" means beating configured AND re-optimised out of sample (replaces D24's "not built") | extra complexity has to earn its keep |
 | D30 | Backtests are news-blind unless `--news-csv` is given, and the report says so | the feed has no history |
 | D31 | Kept from the live line over `main`: walk-forward selection rule, drift verdicts, news relevance rules, cancel note default | one implementation each; no behaviour change to signals |
+| D32 | Two record-only candidates, `H_DONCHIAN` (20-bar Donchian breakout) and `I_LDN_NY` (London range continuation into New York), M15 only, rules fixed in `forward_models.py` before any real-data run; recorded and tracked, never sent to Telegram; no search over variants | owner asked for them on 2026-12-15; `docs/INDICATOR_RESEARCH.md` has the (weak) evidence; judged on forward data only, >= 30 closed trades per model x style |
 
 ## Decisions that need the OWNER
 1. Confirm/choose the BBMA variant (MA types, Reentry meaning, MHV/CSAK meaning, Zero Loss) - docs/BBMA_RULES.md.
