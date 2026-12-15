@@ -160,13 +160,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         now = pd.Timestamp.now(tz="UTC")
         if args.cmd == "update":
-            ok, message = manage.update_levels(db, TelegramNotifier(), args.id, args.reason, now, args.sl, args.tp1,
+            ok, message = manage.update_levels(db, TelegramNotifier(tz=cfg.report_timezone), args.id, args.reason, now, args.sl, args.tp1,
                                                args.tp2, args.allow_widen, notify=not args.no_notify)
         elif args.cmd == "cancel":
-            ok, message = manage.add_owner_event(db, TelegramNotifier(), args.id, "CANCELLED", args.note, now,
+            ok, message = manage.add_owner_event(db, TelegramNotifier(tz=cfg.report_timezone), args.id, "CANCELLED", args.note, now,
                                                  notify=not args.no_notify)
         else:
-            ok, message = manage.add_owner_event(db, TelegramNotifier(), args.id, "UPDATED", args.text, now)
+            ok, message = manage.add_owner_event(db, TelegramNotifier(tz=cfg.report_timezone), args.id, "UPDATED", args.text, now)
         print(message)
         return 0 if ok else 1
     if args.cmd in ("telegram-setup", "telegram-test"):
@@ -253,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
             cfg.enabled_styles = args.styles.split(",")
         banner = "UJIAN SAHAJA - strategi belum proven, jangan trade duit sebenar" if args.paper else ""
         news = NewsFilter(cfg.news)
-        notifier = TelegramNotifier(banner=banner)
+        notifier = TelegramNotifier(banner=banner, tz=cfg.report_timezone)
         monitor = health.HealthMonitor(lambda text: notifier.send(text))
         if service:
             notifier.send(health.start_message(heartbeat, pd.Timestamp.now(tz="UTC")))
@@ -286,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
                 print("news calendar updated")
             if not scanner.notifier.live:  # token added while running
                 load_env_file()
-                scanner.notifier = TelegramNotifier(banner=banner)
+                scanner.notifier = TelegramNotifier(banner=banner, tz=cfg.report_timezone)
                 if scanner.notifier.live:
                     print("telegram: ON")
                     scanner.notifier.send("Gold signal scanner connected (record-only test mode).")

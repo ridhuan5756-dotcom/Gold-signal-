@@ -34,9 +34,11 @@ def test_signal_is_immutable_in_db_and_history_preserved():
 
 def test_telegram_format_has_all_fields_and_escapes():
     t = format_signal(SIG)
-    for k in ("GOLD BBMA INTELLIGENCE", "Instrument: XAUUSD", "Entry:", "Stop Loss:", "TP1:", "TP2:", "RR:", "Timeframe:",
-              "BBMA Setup:", "HTF Bias:", "Market Structure:", "Confidence:", "Analysis:", "Invalidation:", "Signal timestamp:", "NEWS FILTER INACTIVE"):
+    for k in ("SELL XAUUSD", "Entry  2000.00", "SL     2003.00", "TP1    1997.00", "TP2    1992.00", "RR     1 : 2.67", "M15",
+              "Gred", "72/100", "Kenapa", "Batal jika", "Sah sehingga", "NEWS FILTER INACTIVE", "Signal sahaja, tiada order"):
         assert k in t
+    assert len(t) < 1000 and SIG.signal_id[:8] in t
+    assert "13:00 UTC" in t and "21:00 MYT" in format_signal(SIG, "Asia/Kuala_Lumpur")
     assert "because <b>" not in t and "because &lt;b&gt;" in t
 
 
@@ -72,7 +74,7 @@ def test_signal_only_no_trading_code_anywhere():
     """Safety: no order/trade API may be referenced anywhere in the package."""
     banned = ["order" + "_send", "order" + "_check", "TRADE_ACTION", "positions_" + "close", "mt5.buy", "mt5.sell"]
     for f in list(Path("gbi").rglob("*.py")) + [Path("main.py")]:
-        text = f.read_text()
+        text = f.read_text(encoding="utf-8")
         for b in banned:
             assert b not in text, f"{b} found in {f}"
-    assert not re.search(r"(?i)password|passwd", "".join(f.read_text() for f in Path("gbi").rglob("*.py")).replace("no password", ""))
+    assert not re.search(r"(?i)password|passwd", "".join(f.read_text(encoding="utf-8") for f in Path("gbi").rglob("*.py")).replace("no password", ""))

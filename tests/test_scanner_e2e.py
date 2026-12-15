@@ -35,7 +35,7 @@ def test_scanner_replay_persists_notifies_and_tracks(m5):
     sigs = [l for l in lines if l.startswith("SIGNAL")]
     assert sigs, "expected at least one signal on the synthetic replay"
     total = db.con.execute("SELECT COUNT(*) FROM signals").fetchone()[0]
-    assert total == len(sigs) == sum("GOLD BBMA INTELLIGENCE" in o and "TP" not in o[:30] for o in n.outbox if o.startswith("<b>GOLD"))
+    assert total == len(sigs) == sum("Signal sahaja, tiada order" in o for o in n.outbox)
     assert all("NEWS FILTER INACTIVE" in r["news_status"] for r in db.con.execute("SELECT news_status FROM signals"))
     assert db.con.execute("SELECT COUNT(*) FROM ai_analysis_logs").fetchone()[0] == total
     assert db.con.execute("SELECT COUNT(*) FROM signal_outcomes").fetchone()[0] >= 1
