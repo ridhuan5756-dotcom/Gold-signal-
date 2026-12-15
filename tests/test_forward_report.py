@@ -45,11 +45,13 @@ def test_numbers_per_model_and_style(path):
     text = forward.build_report(path, T + pd.Timedelta(minutes=1), "Asia/Kuala_Lumpur")
     assert text.splitlines()[0] == forward.LABEL and "Perakam: aktif" in text
     scalp = section(text, "SCALPING")
-    a, oa = scalp.split("A_BBMA_OA:")
+    a, rest = scalp.split("A_BBMA_OA:")
+    oa = rest.split("H_DONCHIAN:")[0]
     assert "signal 5 (1 batal) | ditutup 4" in a and "win 50% | purata +0.50R | max drawdown 2.0R" in a
     assert "SAMPEL KECIL: 4 trade" in a
     assert "ditutup 30" in oa and "purata +1.00R" in oa and "SAMPEL" not in oa
-    assert section(text, "INTRADAY").count("SAMPEL KECIL: 0 trade") == 2 and "C_SMC" not in text
+    assert "H_DONCHIAN: signal 0 | ditutup 0" in scalp and "I_LDN_NY: signal 0 | ditutup 0" in scalp
+    assert section(text, "INTRADAY").count("SAMPEL KECIL: 0 trade") == 4 and "C_SMC" not in text
 
 
 def test_reading_changes_nothing_and_a_silent_recorder_is_flagged(path):

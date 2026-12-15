@@ -103,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("telegram-test", help="send one test message")
     sub.add_parser("dashboard"); sub.add_parser("init-db")
     sm = sub.add_parser("summary"); sm.add_argument("--period", choices=["daily", "weekly"], default="daily"); sm.add_argument("--send", action="store_true")
-    fr = sub.add_parser("forward-report", help="compare A_BBMA with A_BBMA_OA from the recorder database (read-only)")
+    fr = sub.add_parser("forward-report", help="weekly report of the recorded models (A_BBMA, A_BBMA_OA, H_DONCHIAN, I_LDN_NY) from the recorder database (read-only)")
     fr.add_argument("--db", default="data/forward_oa/gbi.db")
     fr.add_argument("--send", action="store_true", help="send it to Telegram")
     fr.add_argument("--env-file", help="where the Telegram token and chat id live, if not ./.env")

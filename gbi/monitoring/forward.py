@@ -1,4 +1,5 @@
-"""Weekly forward report: A_BBMA against A_BBMA_OA, from the recorder's database, opened read-only.
+"""Weekly forward report: A_BBMA, A_BBMA_OA and the record-only candidates H, I, from the recorder's database
+(opened read-only).
 
 Paper test only. The numbers are cumulative since recording began; R already includes spread and slippage.
 """
@@ -14,7 +15,7 @@ import pandas as pd
 from gbi.backtesting.metrics import compute_metrics
 from gbi.core import Style
 
-MODELS = ("A_BBMA", "A_BBMA_OA")
+MODELS = ("A_BBMA", "A_BBMA_OA", "H_DONCHIAN", "I_LDN_NY")  # the two BBMA profiles first, then the candidates
 MIN_TRADES = 30  # below this a comparison says nothing
 SILENT_AFTER = pd.Timedelta(minutes=15)
 LABEL = "PAPER TEST - signal sahaja, tiada order. Bukan bukti untung."
@@ -69,7 +70,7 @@ def build_report(db_path: str | Path, now: pd.Timestamp, tz: str) -> str:
     since = "belum ada signal direkod"
     if len(signals):
         since = f"signal pertama {pd.to_datetime(signals['created_at'], utc=True).min().tz_convert(tz):%d/%m/%Y}"
-    out = [LABEL, "Laporan forward mingguan: A_BBMA vs A_BBMA_OA",
+    out = [LABEL, "Laporan forward mingguan: " + " | ".join(MODELS),
            f"{now.tz_convert(tz):%d/%m/%Y %H:%M} | {since}", _recorder_line(db_path, now)]
     for style in (Style.SCALPING.value, Style.INTRADAY.value):
         out += ["", f"== {style} =="]
