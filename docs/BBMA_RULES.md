@@ -147,6 +147,11 @@ database:
 
     .\scripts\record_profiles.ps1
 
+To keep it running across restarts, register it as a Windows task from a separate copy of the repo (it writes that
+copy's `.env` without a Telegram token). Weekly figures per model: `python main.py summary --period weekly` in that copy.
+
+    .\scripts\autostart_recorder.ps1 -DataDir <data folder> -EnvFile <main .env>
+
 ## Open questions (from the research doc)
 The 5 MHV types S1 mentions but does not list; the official stop-loss rule; the exact reverse candle; whether Reentry
 needs CSAK and CSM or either; flat-band and band-expansion thresholds; no source for any "Diamond" setup.
