@@ -15,13 +15,17 @@ python main.py scan --loop                         # live, read-only MT5 data (W
 python main.py telegram-setup | telegram-test       # find your chat id, send a test message
 python main.py scan --loop --paper --models C_SMC,D_ASIA --styles SCALPING   # record-only test run
 python main.py news-update                          # download calendar, list coming US news
-python main.py signals | cancel <id> | note <id> "text"
+python main.py signals | cancel <id> [--no-notify] | note <id> "text"
+python main.py update <id> --reason "breakeven" --sl 4100.0   # revise stop/targets, history kept
 python main.py optimise --model C_SMC --data-dir data # walk-forward, report only
-python main.py drift                                # live vs last backtest
+python main.py optimise --by-regime --model C_SMC --data-dir data   # parameters per market regime
+python main.py research --data-dir data             # dated research report + baselines (docs/OPERATIONS.md)
+python main.py drift                                # live vs last backtest, grade calibration
 python main.py dashboard | summary --period daily [--send]
 ```
 Config: `config/default.toml` (all strategy/risk/cost parameters). Docs: BLUEPRINT.md, docs/BBMA_RULES.md, docs/SMC_RULES.md,
-DECISIONS.md, ROADMAP.md, PROGRESS.md, OWNER_BRIEF.md.
+DECISIONS.md, ROADMAP.md, PROGRESS.md, OWNER_BRIEF.md,
+HANDOVER.md, docs/OPERATIONS.md, docs/NEWS_FILTER.md.
 
 Trading gold with leverage is risky. Nothing here is financial advice or evidence of profitability.
 

@@ -30,6 +30,17 @@
 D25. Unattended scanner: one instance (file lock), Telegram alerts after 3 failed cycles or 30 min without data while the
 market is open (holidays can raise a false alert), hang guard via `faulthandler`, restart by a 5-minute scheduled task.
 
+Ported from `main` (renumbered here):
+
+| # | Decision | Why |
+|---|---|---|
+| D26 | Stop/target changes are append-only `signal_revisions` plus an UPDATED event | never modify silently |
+| D27 | A revision applies from the next bar open; R is measured against the ORIGINAL risk | no retroactive re-judging |
+| D28 | Widening a stop needs `--allow-widen`; entry cannot be changed | discourages loss-chasing |
+| D29 | Regime-conditional walk-forward is a report; "better" means beating configured AND re-optimised out of sample (replaces D24's "not built") | extra complexity has to earn its keep |
+| D30 | Backtests are news-blind unless `--news-csv` is given, and the report says so | the feed has no history |
+| D31 | Kept from the live line over `main`: walk-forward selection rule, drift verdicts, news relevance rules, cancel note default | one implementation each; no behaviour change to signals |
+
 ## Decisions that need the OWNER
 1. Confirm/choose the BBMA variant (MA types, Reentry meaning, MHV/CSAK meaning, Zero Loss) - docs/BBMA_RULES.md.
 2. Provide real XAUUSD history (>=2 years M5, ideally broker export) - needed before any conclusion.

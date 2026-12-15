@@ -37,6 +37,16 @@ class Comparison:
     segments: dict[str, Segments] = field(default_factory=dict)
     cells: list[CellResult] = field(default_factory=list)
     recommendation: dict[str, str] = field(default_factory=dict)
+    news_label: str = "NOT APPLIED (no historical calendar supplied)"
+    spread_label: str = ""
+
+
+def _spread_label(frames: dict, app: AppConfig) -> str:
+    base = frames[Timeframe.parse(app.scalping.base_tf)].df
+    if "spread" in base.columns and app.costs.bar_spread_mult > 0:
+        return (f"per-bar recorded spread where above the {app.costs.spread} floor (median "
+                f"{base['spread'].median():.2f}) + slippage {app.costs.slippage}")
+    return f"constant spread {app.costs.spread} + slippage {app.costs.slippage} (no per-bar spread in the data)"
 
 
 def _frames(raw: dict[Timeframe, pd.DataFrame], app: AppConfig):
@@ -44,9 +54,13 @@ def _frames(raw: dict[Timeframe, pd.DataFrame], app: AppConfig):
 
 
 def run_comparison(raw: dict[Timeframe, pd.DataFrame], app: AppConfig, data_label: str,
-                   cost_multipliers: tuple[float, ...] = (0.0, 1.0, 2.0, 3.0)) -> Comparison:
+                   cost_multipliers: tuple[float, ...] = (0.0, 1.0, 2.0, 3.0), news=None) -> Comparison:
     frames = _frames(raw, app)
     cmp = Comparison(data_label)
+    cmp.spread_label = _spread_label(frames, app)
+    if news is not None and news.events is not None and len(news.events):
+        t = news.events["time_utc"]
+        cmp.news_label = f"APPLIED from a historical calendar ({t.min():%Y-%m-%d}..{t.max():%Y-%m-%d}); other dates NOT checked"
     n_tests = len(app.enabled_models) * len(app.enabled_styles)
     for style_name in app.enabled_styles:
         style = resolve_style(app, Style(style_name))
@@ -55,7 +69,7 @@ def run_comparison(raw: dict[Timeframe, pd.DataFrame], app: AppConfig, data_labe
         seg = chronological_split(start, end, app.research.train_frac, app.research.val_frac)
         cmp.ranges[style_name], cmp.segments[style_name] = (start, end), seg
         for model in app.enabled_models:
-            all_t = trades_df(run_backtest(build_strategy(model, app), style, frames, app))
+            all_t = trades_df(run_backtest(build_strategy(model, app), style, frames, app, news=news))
             segs = {k: compute_metrics(select_trades(all_t, getattr(seg, k))) for k in ("train", "val", "test")} if len(all_t) else {k: {"trades": 0} for k in ("train", "val", "test")}
             test_df = select_trades(all_t, seg.test) if len(all_t) else all_t
             boot = bootstrap_expectancy(test_df["r"].to_numpy() if len(test_df) else np.array([]),
@@ -66,7 +80,7 @@ def run_comparison(raw: dict[Timeframe, pd.DataFrame], app: AppConfig, data_labe
                 a2.costs.spread *= mult
                 a2.costs.slippage *= mult
                 a2.costs.bar_spread_mult *= mult
-                t2 = trades_df(run_backtest(build_strategy(model, a2), style, frames, a2))
+                t2 = trades_df(run_backtest(build_strategy(model, a2), style, frames, a2, news=news))
                 tt = select_trades(t2, seg.test) if len(t2) else t2
                 cs[f"x{mult:g}"] = float(tt["r"].mean()) if len(tt) else float("nan")
             wf = _walk_forward(all_t, start, end)

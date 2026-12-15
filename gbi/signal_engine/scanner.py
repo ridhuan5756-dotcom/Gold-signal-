@@ -122,16 +122,22 @@ class Scanner:
                     e["event"] == "UPDATED" and "entry window" in (e["note"] or "") for e in self.db.events(sid)):
                 self._event(sid, "UPDATED", None, "entry window closed (signal still tracked for statistics)", now)
             st.tp1_hit = self.db.has_event(sid, "TP1")
+            risk0 = st.risk  # 1R stays the ORIGINAL fill-to-stop distance, so a moved stop is scored honestly
+            pending = [(pd.Timestamp(r["ts"]), r["field"], r["new_value"]) for r in self.db.revisions(sid)]
             max_hold = resolve_style(self.app, Style(s["style"])).max_hold_bars
             for held, (t, b) in enumerate(bars.iloc[:max_hold].iterrows(), start=1):
                 ts = t + tf.delta
+                while pending and pending[0][0] <= t:  # a revision governs bars that OPEN at/after it, never earlier
+                    _, field, value = pending.pop(0)
+                    setattr(st, "sl" if field == "stop_loss" else field, value)
                 for ev in advance(st, b["high"], b["low"], costs[held - 1]):
-                    price = {"TP1": s["tp1"], "TP2": s["tp2"], "SL": s["stop_loss"]}[ev]
+                    price = {"TP1": st.tp1, "TP2": st.tp2, "SL": st.sl}[ev]
                     self._event(sid, ev, price, f"{ev} reached", ts)
                 if not st.closed and held == max_hold:
                     time_exit(st, b["close"], costs[held - 1])
                     self._event(sid, "TIME", float(st.exit_price), "maximum holding time reached", ts)
                 if st.closed:
-                    self.db.record_outcome(sid, st.exit_reason, float(st.r_multiple()), ts, st.tp1_hit,
+                    r = (st.exit_price - st.entry) * st.direction.sign / risk0
+                    self.db.record_outcome(sid, st.exit_reason, float(r), ts, st.tp1_hit,
                                            float(st.entry), float(st.exit_price))
                     break

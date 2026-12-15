@@ -9,7 +9,8 @@ def render_dashboard(db: Database) -> str:
     out = ["GOLD BBMA INTELLIGENCE - live signal performance (from recorded outcomes)", "=" * 64]
     n_open = len(db.open_signals())
     total = db.con.execute("SELECT COUNT(*) FROM signals").fetchone()[0]
-    out.append(f"Signals recorded: {total}   Open: {n_open}")
+    n_cancel = db.con.execute("SELECT COUNT(*) FROM signal_events WHERE event='CANCELLED'").fetchone()[0]
+    out.append(f"Signals recorded: {total}   Open: {n_open}   Cancelled: {n_cancel} (not counted in the statistics)")
     df = db.outcomes_df()
     if df.empty:
         out.append("No closed signals yet - nothing to evaluate. (Small samples prove nothing.)")

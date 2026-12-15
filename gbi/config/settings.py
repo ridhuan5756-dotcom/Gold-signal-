@@ -89,6 +89,8 @@ class RiskConfig:
 
 @dataclass
 class CostConfig:
+    # price value of one unit in a --csv `spread` column: 1.0 = already a price (what `export` writes), 0.01 = MT5 points
+    csv_spread_point: float = 1.0
     spread: float = 0.30  # USD per ounce, applied identically to all models
     slippage: float = 0.05
     bar_spread_mult: float = 1.0  # scales the recorded per-bar spread, when the data has one

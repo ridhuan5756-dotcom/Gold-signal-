@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import urllib.request
 from pathlib import Path
 from typing import Callable
@@ -43,7 +44,9 @@ def refresh(cache: str | Path, fetch: Callable[[], list[dict]] = _download) -> b
             # this week's download supersedes what was cached for the same span (events get rescheduled)
             new = pd.concat([old[old["time_utc"] < new["time_utc"].min()], new])
         path.parent.mkdir(parents=True, exist_ok=True)
-        new.sort_values("time_utc").to_csv(path, index=False)
+        tmp = path.with_name(path.name + ".tmp")
+        new.sort_values("time_utc").to_csv(tmp, index=False)
+        os.replace(tmp, path)  # a reader never sees half a file
         return True
     except Exception as exc:  # the scanner must keep running; a stale cache reports itself INACTIVE
         log.warning("calendar refresh failed: %s", type(exc).__name__)

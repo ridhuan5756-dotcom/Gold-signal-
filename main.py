@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import faulthandler
+import hashlib
+import json
 import logging
 import os
 import sys
@@ -28,11 +31,19 @@ def _raw_frames(args, cfg):
             raw[tf] = validate_ohlcv(d.set_index("time"))
         return raw, f"MT5 broker export ({Path(args.data_dir).name}/mt5_*.csv)", False
     if args.csv:
-        src = CSVSource(args.csv, Timeframe.parse(args.csv_tf))
+        src = CSVSource(args.csv, Timeframe.parse(args.csv_tf), cfg.costs.csv_spread_point)
         return {tf: src.candles(tf) for tf in tfs}, f"CSV {Path(args.csv).name}", False
     base = synthetic_xauusd(args.bars, args.seed)
     raw = {tf: (base if tf == Timeframe.M5 else resample_ohlcv(base, tf)) for tf in tfs if tf.minutes >= 5}
     return raw, f"SYNTHETIC seed={args.seed} bars={args.bars}", True
+
+
+def _hist_news(args, cfg):
+    """Historical calendar for backtests, only when --news-csv is given."""
+    if not args.news_csv:
+        return None
+    from gbi.news_filter.calendar import NewsFilter
+    return NewsFilter(cfg.news, events=NewsFilter.load_csv(args.news_csv))
 
 
 log = logging.getLogger("gbi.main")
@@ -50,13 +61,16 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="gbi", description=__doc__)
     p.add_argument("--config", default="config/default.toml")
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("compare", "backtest"):
+    for name in ("compare", "backtest", "research"):
         s = sub.add_parser(name)
         s.add_argument("--csv"); s.add_argument("--csv-tf", default="M5")
         s.add_argument("--bars", type=int, default=40000); s.add_argument("--seed", type=int, default=7)
         s.add_argument("--out", default="reports/comparison_report.md")
         s.add_argument("--models", help="comma-separated, overrides the config (e.g. A_BBMA,D_ASIA)")
         s.add_argument("--data-dir", help="folder with mt5_<TF>.csv files written by `export`")
+        s.add_argument("--news-csv", help="historical calendar (time_utc,title,currency,impact) for backtest blackouts")
+        if name == "research":
+            s.add_argument("--out-dir", default="reports")
     ex = sub.add_parser("export", help="save MT5 candle history to CSV (read-only)")
     ex.add_argument("--dir", default="data"); ex.add_argument("--bars", type=int, default=99998)
     sc = sub.add_parser("scan", help="live scan (MT5 read-only market data)")
@@ -70,10 +84,19 @@ def main(argv: list[str] | None = None) -> int:
     op.add_argument("--data-dir"); op.add_argument("--csv"); op.add_argument("--csv-tf", default="M5")
     op.add_argument("--bars", type=int, default=40000); op.add_argument("--seed", type=int, default=7)
     op.add_argument("--out", default="reports/walkforward.md")
+    op.add_argument("--by-regime", action="store_true", help="choose parameters per market regime inside each window")
+    op.add_argument("--train-days", type=float); op.add_argument("--test-days", type=float)
+    op.add_argument("--news-csv", help="historical calendar for backtest blackouts")
     sub.add_parser("drift", help="compare live results with the last backtest")
     sub.add_parser("news-update", help="download the economic calendar now and show what is coming")
     sub.add_parser("signals", help="list open signals")
     cx = sub.add_parser("cancel", help="cancel an open signal"); cx.add_argument("id"); cx.add_argument("--note", default="cancelled by owner")
+    cx.add_argument("--no-notify", action="store_true", help="do not send the Telegram notice")
+    up = sub.add_parser("update", help="move the stop/targets of an open signal (history is kept)")
+    up.add_argument("id"); up.add_argument("--reason", required=True)
+    up.add_argument("--sl", type=float); up.add_argument("--tp1", type=float); up.add_argument("--tp2", type=float)
+    up.add_argument("--allow-widen", action="store_true", help="permit moving the stop away from entry (recorded)")
+    up.add_argument("--no-notify", action="store_true")
     nt = sub.add_parser("note", help="attach an update to a signal"); nt.add_argument("id"); nt.add_argument("text")
     sub.add_parser("telegram-setup", help="list chat ids that wrote to your bot")
     sub.add_parser("telegram-test", help="send one test message")
@@ -96,14 +119,22 @@ def main(argv: list[str] | None = None) -> int:
         src.close()
         return 0
     if args.cmd == "drift":
-        from gbi.monitoring.drift import drift_lines
-        print("\n".join(drift_lines(Database(cfg.db_path))) or "no closed live trades yet")
+        from gbi.monitoring.drift import drift_lines, grade_lines
+        db = Database(cfg.db_path)
+        print("\n".join(drift_lines(db) + grade_lines(db)) or "no closed live trades yet")
         return 0
     if args.cmd == "optimise":
         from gbi.core import Style
         from gbi.research_engine.walkforward import render, walk_forward_optimise
         raw, label, _ = _raw_frames(args, cfg)
-        text = render(walk_forward_optimise(raw, cfg, args.model, Style(args.style))) + f"\n\nData: {label}\n"
+        spans = dict(train=pd.Timedelta(days=args.train_days) if args.train_days else None,
+                     test=pd.Timedelta(days=args.test_days) if args.test_days else None, news=_hist_news(args, cfg))
+        if args.by_regime:
+            from gbi.research_engine.regime_wf import regime_walk_forward, render as render_regime
+            body = render_regime(regime_walk_forward(raw, cfg, args.model, Style(args.style), **spans))
+        else:
+            body = render(walk_forward_optimise(raw, cfg, args.model, Style(args.style), **spans))
+        text = body + f"\n\nData: {label}\n"
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(text, encoding="utf-8")
         print(text)
@@ -120,15 +151,22 @@ def main(argv: list[str] | None = None) -> int:
             if f._relevant(e["title"], e["currency"], e["impact"]):
                 print(f"{e['time_utc'].tz_convert(cfg.report_timezone):%a %d/%m %H:%M}  {e['title']}")
         return 0
-    if args.cmd in ("signals", "cancel", "note"):
+    if args.cmd in ("signals", "cancel", "note", "update"):
         from gbi.signal_engine import manage
         from gbi.telegram.notifier import TelegramNotifier
         db = Database(cfg.db_path)
         if args.cmd == "signals":
             print(manage.list_open(db, cfg.report_timezone))
             return 0
-        event, note = ("CANCELLED", args.note) if args.cmd == "cancel" else ("UPDATED", args.text)
-        ok, message = manage.add_owner_event(db, TelegramNotifier(), args.id, event, note, pd.Timestamp.now(tz="UTC"))
+        now = pd.Timestamp.now(tz="UTC")
+        if args.cmd == "update":
+            ok, message = manage.update_levels(db, TelegramNotifier(), args.id, args.reason, now, args.sl, args.tp1,
+                                               args.tp2, args.allow_widen, notify=not args.no_notify)
+        elif args.cmd == "cancel":
+            ok, message = manage.add_owner_event(db, TelegramNotifier(), args.id, "CANCELLED", args.note, now,
+                                                 notify=not args.no_notify)
+        else:
+            ok, message = manage.add_owner_event(db, TelegramNotifier(), args.id, "UPDATED", args.text, now)
         print(message)
         return 0 if ok else 1
     if args.cmd in ("telegram-setup", "telegram-test"):
@@ -165,20 +203,33 @@ def main(argv: list[str] | None = None) -> int:
         if args.send:
             TelegramNotifier().send(text)
         return 0
-    if args.cmd in ("compare", "backtest"):
+    if args.cmd in ("compare", "backtest", "research"):
         from gbi.research_engine.compare import run_comparison
         from gbi.research_engine.report import write_report
         if args.models:
             cfg.enabled_models = args.models.split(",")
         raw, label, synth = _raw_frames(args, cfg)
-        res = run_comparison(raw, cfg, label)
-        path = write_report(res, args.out, synth)
+        res = run_comparison(raw, cfg, label, news=_hist_news(args, cfg))
+        out = args.out
+        if args.cmd == "research":  # dated, so earlier research is kept
+            out = Path(args.out_dir) / f"research_{pd.Timestamp.now(tz='UTC'):%Y%m%d}.md"
+        path = write_report(res, out, synth)
         if not synth:  # baseline for the live-vs-backtest monitor
             db = Database(cfg.db_path)
+            settings = dataclasses.asdict(cfg)
+            version = "p-" + hashlib.sha1(json.dumps(settings, sort_keys=True, default=str).encode()).hexdigest()[:10]
+            db.save_params(version, settings)  # which settings produced this baseline
             for cell in res.cells:
-                db.save_backtest(cell.model, cell.style, label, {}, cell.seg["test"], cell.trades_all.to_dict("records"))
+                db.save_backtest(cell.model, cell.style, label, {"params_version": version}, cell.seg["test"],
+                                 cell.trades_all.to_dict("records"))
         for style, rec in res.recommendation.items():
             print(f"{style}: {rec}")
+        if args.cmd == "research":
+            from gbi.monitoring.drift import drift_lines, grade_lines
+            db = Database(cfg.db_path)
+            lines = drift_lines(db) + grade_lines(db) or ["no closed live trades yet"]
+            with open(path, "a", encoding="utf-8") as f:
+                f.write("\n\n## Live results against this research\n\n" + "\n".join(f"- {x}" for x in lines) + "\n")
         print(f"report: {path}")
         return 0
     if args.cmd == "scan":
