@@ -34,7 +34,7 @@ No model is recommended (`reports/real_xauusd_6models.md`). Re-optimising did no
   stopping it first.
 - The recorder and the weekly report were moved to `f1891fb` on 2026-12-15 after the owner approved PR #10. PR #10 is now merged, so they need no move; later changes still need a stop, switch and restart.
 - MT5 is read for market data only. Its server clock is NY+7. A large history export can stall the terminal.
-- Old Model G / research files still sit untracked in the scanner folder (their branch `wip-model-g` was deleted on 2026-12-15; the files are not used by anything). Do not `git add -A` there.
+- The scanner folder is clean: the old untracked Model G / research files were deleted on 2026-12-15 (branch `wip-model-g` was deleted too).
 
 ## Before changing signal logic
 `python -m pytest`. `tests/test_repo_v1_parity.py` compares A_BBMA and B_HYBRID signals and trades with a golden file
