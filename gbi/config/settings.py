@@ -217,6 +217,9 @@ def load_config(path: str | Path | None = None, overrides: dict[str, Any] | None
     env_db = os.environ.get("GBI_DB_PATH")
     if env_db:
         cfg.db_path = env_db
+    shared = os.environ.get("GBI_SHARED_CALENDAR")
+    if shared:  # another copy of the scanner downloads the news calendar; this one only reads it
+        cfg.news.calendar_path, cfg.news.provider = shared, "file"
     return cfg
 
 

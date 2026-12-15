@@ -155,7 +155,8 @@ database:
     .\scripts\record_profiles.ps1
 
 To keep it running across restarts, register it as a Windows task from a separate copy of the repo (it writes that
-copy's `.env` without a Telegram token). Weekly figures per model: `python main.py summary --period weekly` in that copy.
+copy's `.env` without a Telegram token). It applies the same news blackout as the main scanner by reading that
+scanner's `data/calendar.csv` (`GBI_SHARED_CALENDAR`, read-only), so the main scanner has to keep running. Weekly figures per model: `python main.py summary --period weekly` in that copy.
 
     .\scripts\autostart_recorder.ps1 -DataDir <data folder> -EnvFile <main .env>
 

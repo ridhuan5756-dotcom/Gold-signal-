@@ -1,10 +1,17 @@
-import pandas as pd
+import dataclasses
+from pathlib import Path
 
-from gbi.config.settings import CostConfig, NewsConfig
+import pandas as pd
+import pytest
+
+import main
+
+from gbi.config.settings import CostConfig, NewsConfig, load_config
 from gbi.core import Direction, Signal, Style, Timeframe, grade_for
 from gbi.database.db import Database
 from gbi.news_filter import provider
 from gbi.news_filter.calendar import NewsFilter
+from tests.test_scanner_e2e import Replay
 from gbi.signal_engine import manage
 from gbi.signal_engine.lifecycle import with_bar_spread
 from gbi.telegram.notifier import TelegramNotifier
@@ -59,3 +66,39 @@ def test_recorded_spread_can_only_make_costs_worse():
     assert with_bar_spread(c, 0.1).spread == 0.3 and with_bar_spread(c, 1.2).spread == 1.2
     assert with_bar_spread(c, float("nan")) is c and with_bar_spread(c, None) is c
     assert with_bar_spread(CostConfig(spread=0.0, bar_spread_mult=0.0), 1.2).spread == 0.0
+
+
+def test_recorder_reads_the_scanners_calendar_and_never_writes_it(tmp_path, monkeypatch):
+    shared = tmp_path / "calendar.csv"
+    own = load_config("config/default.toml").news
+    monkeypatch.setenv("GBI_SHARED_CALENDAR", str(shared))
+    cfg = load_config("config/default.toml").news
+    assert (cfg.provider, cfg.calendar_path) == ("file", str(shared))
+    assert dataclasses.replace(cfg, provider=own.provider, calendar_path=own.calendar_path) == own  # same settings
+    monkeypatch.setattr(provider, "refresh", lambda *a, **k: pytest.fail("the recorder must not download or write"))
+
+    f = NewsFilter(cfg)
+    at = pd.Timestamp("2026-12-16 13:20", tz="UTC")
+    assert not f.refresh_if_due(at) and not f.check(at).active  # nothing downloaded yet: says so
+
+    shared.write_text("time_utc,title,currency,impact\n2026-12-16 13:30:00+00:00,CPI m/m,USD,high\n")
+    assert f.refresh_if_due(at) and f.check(at).blocked
+    assert not f.refresh_if_due(at)  # unchanged file is not read again
+
+    shared.write_text("time_u")  # caught mid-write: the loaded events stay
+    assert not f.refresh_if_due(at) and f.check(at).blocked
+
+
+def test_scan_downloads_a_missing_calendar_before_calling_the_filter_inactive(tmp_path, monkeypatch, capsys, m5):
+    config = str(Path("config/default.toml").resolve())
+    monkeypatch.chdir(tmp_path)  # a fresh folder: no data/calendar.csv
+    monkeypatch.setenv("GBI_DB_PATH", str(tmp_path / "gbi.db"))
+    monkeypatch.delenv("GBI_SHARED_CALENDAR", raising=False)
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    monkeypatch.setattr(main, "_mt5_source", lambda cfg: Replay(m5))
+    download, today = provider.refresh, pd.Timestamp.now(tz="UTC").isoformat()
+    event = {"date": today, "title": "Bank Holiday", "country": "EUR", "impact": "Low"}
+    monkeypatch.setattr(provider, "refresh", lambda cache: download(cache, fetch=lambda: [event]))
+
+    assert main.main(["--config", config, "scan", "--models", "A_BBMA"]) == 0
+    assert "news filter INACTIVE" not in capsys.readouterr().err

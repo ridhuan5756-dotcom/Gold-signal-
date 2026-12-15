@@ -143,6 +143,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "news-update":
         from gbi.news_filter import provider
         from gbi.news_filter.calendar import NewsFilter
+        if cfg.news.provider == "file":
+            print(f"this copy only reads {cfg.news.calendar_path}; run news-update in the copy that downloads it")
+            return 1
         if not provider.refresh(cfg.news.calendar_path):
             print("calendar download failed")
             return 1
@@ -277,6 +280,9 @@ def main(argv: list[str] | None = None) -> int:
         record = tuple(args.record.split(",")) if args.record else ()
         scanner = Scanner(cfg, src, db, notifier, news, build_analyst(),
                           stale_after_bars=None if args.csv else 3, record_only=record)
+        # fetch first: a fresh folder has no calendar file yet and would otherwise be reported inactive
+        if not args.csv and news.refresh_if_due(pd.Timestamp.now(tz="UTC")):
+            print("news calendar updated")
         if not news.check(pd.Timestamp.now(tz="UTC")).active:
             print("WARNING: news filter INACTIVE (no calendar) - news risk is NOT being checked", file=sys.stderr)
         print(f"scanning {','.join(scanner.strategies)} / {','.join(cfg.enabled_styles)} - signal only, no orders")

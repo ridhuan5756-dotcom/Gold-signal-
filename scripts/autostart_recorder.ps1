@@ -3,11 +3,14 @@
 #
 # Run it from a copy of the repo that is used for recording only: it writes that copy's .env with the MT5 path and
 # the database folder, and NO Telegram token, so the recorder cannot send anything.
+# News: it reads the main scanner's calendar (data\calendar.csv beside -EnvFile) and never writes it, so keep the
+# main scanner running. -Calendar overrides the path.
 #   .\scripts\autostart_recorder.ps1 -DataDir C:\path\to\data -EnvFile C:\path\to\main\.env
 param(
     [switch]$Remove,
     [string]$DataDir = "data\forward_oa",
-    [string]$EnvFile = ""   # only GBI_MT5_PATH is read from it
+    [string]$EnvFile = "",  # only GBI_MT5_PATH is read from it
+    [string]$Calendar = ""  # news calendar downloaded by the main scanner
 )
 $ErrorActionPreference = "Stop"
 
@@ -30,8 +33,13 @@ if ($EnvFile -and (Test-Path $EnvFile)) {
 if (-not [IO.Path]::IsPathRooted($DataDir)) { $DataDir = Join-Path $root $DataDir }
 New-Item -ItemType Directory -Force $DataDir | Out-Null
 $db = Join-Path $DataDir "gbi.db"
+if (-not $Calendar -and $EnvFile -and (Test-Path $EnvFile)) {
+    $Calendar = Join-Path (Split-Path (Resolve-Path $EnvFile).Path -Parent) "data\calendar.csv"
+}
+$settingsLines = @("GBI_MT5_PATH=$mt5", "GBI_DB_PATH=$db")
+if ($Calendar) { $settingsLines += "GBI_SHARED_CALENDAR=$Calendar" }
 # written without a byte-order mark, which the .env reader would treat as part of the first name
-[IO.File]::WriteAllLines($own, [string[]]@("GBI_MT5_PATH=$mt5", "GBI_DB_PATH=$db"))
+[IO.File]::WriteAllLines($own, [string[]]$settingsLines)
 
 $pythonw = Join-Path (Split-Path (Get-Command python).Source) 'pythonw.exe'
 $user = "$env:USERDOMAIN\$env:USERNAME"
