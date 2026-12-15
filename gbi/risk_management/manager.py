@@ -47,11 +47,12 @@ class RiskManager:
         self.consec_losses = self.consec_losses + 1 if r < 0 else 0
 
     def check(self, sig: Signal, now: pd.Timestamp, spread: float | None, atr: float | None,
-              atr_ratio: float | None) -> RiskDecision:
+              atr_ratio: float | None, min_rr: float | None = None) -> RiskDecision:
         c, why = self.cfg, []
         self._roll(now)
-        if sig.rr < c.min_rr - 1e-9:
-            why.append(f"RR {sig.rr:.2f} < {c.min_rr}")
+        floor = c.min_rr if min_rr is None else min_rr
+        if sig.rr < floor - 1e-9:
+            why.append(f"RR {sig.rr:.2f} < {floor}")
         if sig.confidence < c.min_confidence:
             why.append(f"confidence {sig.confidence:.0f} < {c.min_confidence:.0f}")
         if self.signals_today >= c.max_daily_signals:

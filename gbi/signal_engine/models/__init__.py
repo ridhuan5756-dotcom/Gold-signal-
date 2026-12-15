@@ -1,11 +1,12 @@
 from gbi.config.settings import AppConfig
 from gbi.signal_engine.base import Strategy
 from gbi.signal_engine.models.model_a_bbma import ModelA
+from gbi.signal_engine.models.model_a_oa import OASop
 from gbi.signal_engine.models.model_b_hybrid import ModelB
 from gbi.signal_engine.models.model_c_smc import ModelC
 from gbi.signal_engine.models.session_models import AsiaBreakout, DaySweepReversal, TrendPullback
 
-REGISTRY = {"A_BBMA": ModelA, "B_HYBRID": ModelB, "C_SMC": ModelC, "D_ASIA": AsiaBreakout,
+REGISTRY = {"A_BBMA": ModelA, "A_BBMA_OA": OASop, "B_HYBRID": ModelB, "C_SMC": ModelC, "D_ASIA": AsiaBreakout,
             "E_PULLBACK": TrendPullback, "F_SWEEP": DaySweepReversal}
 
 

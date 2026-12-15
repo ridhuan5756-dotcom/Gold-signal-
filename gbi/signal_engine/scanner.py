@@ -18,7 +18,7 @@ from gbi.news_filter.calendar import NewsFilter
 from gbi.risk_management.manager import RiskManager
 from gbi.signal_engine.base import Strategy, resolve_style
 from gbi.signal_engine.context import MarketContext
-from gbi.signal_engine.lifecycle import advance, open_trade, time_exit, with_bar_spread
+from gbi.signal_engine.lifecycle import open_trade, step, time_exit, trade_rules, with_bar_spread
 from gbi.signal_engine.models import build_strategy
 from gbi.signal_engine.pipeline import prepare_frames
 from gbi.telegram.notifier import TelegramNotifier
@@ -29,12 +29,16 @@ log = logging.getLogger("gbi.scanner")
 class Scanner:
     def __init__(self, app: AppConfig, source: DataSource, db: Database, notifier: TelegramNotifier,
                  news: NewsFilter, analyst=None, bars: int = 1500,
-                 stale_after_bars: int | None = None):
+                 stale_after_bars: int | None = None, record_only: tuple[str, ...] = ()):
         self.app, self.source, self.db, self.notifier, self.news = app, source, db, notifier, news
         self.analyst = analyst or RuleBasedAnalyst()
         self.bars = bars
         self.stale_after_bars = stale_after_bars  # live only: no new signals from old candles
-        self.strategies: dict[str, Strategy] = {m: build_strategy(m, app) for m in app.enabled_models}
+        # record-only models are stored and tracked like any other, but nothing is ever sent for them
+        self.record_only = frozenset(record_only)
+        self._quiet = False
+        self.strategies: dict[str, Strategy] = {
+            m: build_strategy(m, app) for m in dict.fromkeys([*app.enabled_models, *record_only])}
         self._last_bar: dict[Style, pd.Timestamp] = {}
         self.last_close: pd.Timestamp | None = None  # for the health monitor
 
@@ -69,7 +73,7 @@ class Scanner:
                     continue
                 sig = dataclasses.replace(sig, news_status=news.message)
                 rm = self._risk_state(m, style_name, now)
-                dec = rm.check(sig, now, ctx.spread, row["atr"], row["atr_ratio"])
+                dec = rm.check(sig, now, ctx.spread, row["atr"], row["atr_ratio"], trade_rules(sig.setup, self.app)[1])
                 reasons = list(dec.reasons) + ([f"news {news.message}"] if news.blocked else [])
                 if reasons:
                     lines.append(f"NO TRADE {m}/{style_name}: " + "; ".join(reasons))
@@ -79,7 +83,8 @@ class Scanner:
                 text = self.analyst.analyze(sig)
                 self.db.log_ai(sig.signal_id, getattr(self.analyst, "name", "rule_based"), build_prompt(sig), text)
                 sig = dataclasses.replace(sig, reasons=sig.reasons + (f"Analyst: {text}",))
-                self.notifier.signal(sig)
+                if m not in self.record_only:
+                    self.notifier.signal(sig)
                 lines.append(f"SIGNAL {m}/{style_name} {sig.direction.value} {sig.setup} @ {sig.entry:.2f} id={sig.signal_id}")
         return lines
 
@@ -95,11 +100,13 @@ class Scanner:
 
     def _event(self, signal_id: str, event: str, price: float | None, note: str, ts: pd.Timestamp) -> None:
         self.db.add_event(signal_id, event, price, note, ts)
-        self.notifier.event(signal_id, event, price, note, ts)
+        if not self._quiet:
+            self.notifier.event(signal_id, event, price, note, ts)
 
     def _track_open(self, frames, now: pd.Timestamp) -> None:
         """Resolve open signals with the backtester's rules: next-bar fill with costs, SL/TP, time exit."""
         for s in self.db.open_signals():
+            self._quiet = s["model"] in self.record_only
             tf = Timeframe(s["timeframe"])
             f = frames.get(tf)
             if f is None:
@@ -113,8 +120,9 @@ class Scanner:
                 continue
             costs = ([with_bar_spread(self.app.costs, x) for x in bars["spread"]] if "spread" in bars.columns
                      else [self.app.costs] * len(bars))
+            rule, min_rr = trade_rules(s["setup"], self.app)
             st = open_trade(Direction(s["direction"]), bars["open"].iloc[0], s["stop_loss"], s["tp1"], s["tp2"],
-                            costs[0], self.app.risk.min_rr)
+                            costs[0], min_rr)
             if st is None:
                 self._event(sid, "CANCELLED", None, "entry missed: price moved too far before the next bar", now)
                 continue
@@ -130,8 +138,11 @@ class Scanner:
                 while pending and pending[0][0] <= t:  # a revision governs bars that OPEN at/after it, never earlier
                     _, field, value = pending.pop(0)
                     setattr(st, "sl" if field == "stop_loss" else field, value)
-                for ev in advance(st, b["high"], b["low"], costs[held - 1]):
+                prev = f.df.iloc[max(f.df.index.get_loc(t) - 1, 0)] if rule else None
+                for ev in step(st, rule, b, prev, costs[held - 1]):
                     price = {"TP1": st.tp1, "TP2": st.tp2, "SL": st.sl}[ev]
+                    if rule and ev != "SL":  # the target moved with its line
+                        price = float(st.tp1 if ev == "TP1" else st.exit_price)
                     self._event(sid, ev, price, f"{ev} reached", ts)
                 if not st.closed and held == max_hold:
                     time_exit(st, b["close"], costs[held - 1])

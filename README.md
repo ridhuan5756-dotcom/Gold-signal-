@@ -5,7 +5,7 @@ XAUUSD signal and research platform: Model A (pure BBMA), Model B (BBMA + SMC co
 
 ```bash
 pip install -r requirements.txt
-python -m pytest                                   # 79 tests
+python -m pytest                                   # 124 tests
 python main.py compare --bars 40000                # SYNTHETIC demo -> reports/comparison_report.md
 python main.py export                               # MT5 history -> data/mt5_*.csv (read-only; GBI_MT5_PATH in .env picks the broker)
 python main.py compare --data-dir data --out reports/real_xauusd_report.md
@@ -18,6 +18,7 @@ python main.py news-update                          # download calendar, list co
 python main.py signals | cancel <id> [--no-notify] | note <id> "text"
 python main.py update <id> --reason "breakeven" --sl 4100.0   # revise stop/targets, history kept
 python main.py optimise --model C_SMC --data-dir data # walk-forward, report only
+python main.py scan --loop --record A_BBMA,A_BBMA_OA   # both BBMA profiles, record only (docs/BBMA_RULES.md)
 python main.py optimise --by-regime --model C_SMC --data-dir data   # parameters per market regime
 python main.py research --data-dir data             # dated research report + baselines (docs/OPERATIONS.md)
 python main.py drift                                # live vs last backtest, grade calibration

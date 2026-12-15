@@ -13,8 +13,57 @@ from pathlib import Path
 from typing import Any
 
 
+_CHOICES = {
+    "extreme_tp": ("opp_ma5_touch", "opp_ma5_ma10", "mid_bb_cap"),
+    "mhv_exit": ("mid_bb", "hold_while_outside"),
+    "reentry_prereq": ("csak", "csm", "either", "both"),
+    "reentry_zone": ("ma5_ma10", "ma5_ma10_midbb", "midbb_only"),
+    "reentry_entry_candle": ("first_retest", "second"),
+    "mtf_mode": ("bias", "htf_zone_ltf_trigger"),
+    "sl_mode": ("bar5_atr", "reverse_candle"),
+}
+
+
+@dataclass
+class OASopConfig:
+    """Switches of profile oa_sop (docs/BBMA_RULES.md says which values are documented and which assumed)."""
+    entry_setups: list[str] = field(default_factory=lambda: ["reentry", "mhv", "extreme"])
+    extreme_tp: str = "opp_ma5_touch"
+    extreme_rr_filter: bool = False
+    mhv_require_csa: bool = False
+    mhv_exit: str = "mid_bb"
+    mhv_rr_filter: bool = False
+    reentry_prereq: str = "either"
+    reentry_zone: str = "ma5_ma10"
+    reentry_entry_candle: str = "second"
+    reentry_min_pullback: int = 3
+    reentry_min_pullback_htf: int = 2  # D1 and above
+    reentry_only_in_zzl: bool = False
+    momentum_entry: bool = False
+    momentum_needs_expansion: bool = True
+    mtf_mode: str = "bias"
+    sl_mode: str = "bar5_atr"
+    flat_band_atr: float = 2.0  # band width below this many ATR = flat
+    # thresholds no source states
+    reverse_window: int = 3
+    retest_window: int = 5
+    mhv_push_frac: float = 0.5  # a "new push" closes at least this far from mid-BB to the outer band
+    confluence_tol_atr: float = 0.5
+    expansion_bars: int = 3
+
+    def __post_init__(self) -> None:
+        for name, allowed in _CHOICES.items():
+            if getattr(self, name) not in allowed:
+                raise ValueError(f"bbma.oa.{name} must be one of {allowed}, not {getattr(self, name)!r}")
+        unknown = set(self.entry_setups) - {"reentry", "mhv", "extreme"}
+        if unknown:
+            raise ValueError(f"bbma.oa.entry_setups: unknown {sorted(unknown)} (momentum is switched by momentum_entry)")
+
+
 @dataclass
 class BBMAConfig:
+    profile: str = "repo_v1"  # "repo_v1" (the original rules) | "oa_sop" (documented SOP)
+    oa: OASopConfig = field(default_factory=OASopConfig)
     bb_period: int = 20
     bb_dev: float = 2.0
     ma_fast_period: int = 5  # MA5 high/low
@@ -36,6 +85,10 @@ class BBMAConfig:
     csak_veto_window: int = 3
     entry_setups: list[str] = field(default_factory=lambda: ["mhv", "reentry"])
     require_htf_alignment: bool = True
+
+    def __post_init__(self) -> None:
+        if self.profile not in ("repo_v1", "oa_sop"):
+            raise ValueError(f"bbma.profile must be repo_v1 or oa_sop, not {self.profile!r}")
 
 
 @dataclass

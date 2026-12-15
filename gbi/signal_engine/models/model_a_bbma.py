@@ -1,6 +1,8 @@
 """MODEL A - Pure BBMA (Oma Ally-style). No SMC input of any kind."""
 from __future__ import annotations
 
+import dataclasses
+
 from gbi.bbma_engine.setups import SETUP_PRIORITY
 from gbi.core import Direction, Signal, grade_for
 from gbi.indicators.regime import classify_regime
@@ -8,6 +10,7 @@ from gbi.signal_engine.base import ResolvedStyle, Strategy
 from gbi.signal_engine.bias import bias_report
 from gbi.signal_engine.context import MarketContext, Row
 from gbi.signal_engine.levels import compute_levels
+from gbi.signal_engine.models.model_a_oa import OASop
 
 BASE_SCORE = {"reentry": 55, "mhv": 50, "momentum": 40, "extreme": 35}
 
@@ -16,6 +19,11 @@ class ModelA(Strategy):
     name = "A_BBMA"
 
     def evaluate(self, ctx: MarketContext, style: ResolvedStyle) -> Signal | None:
+        if self.app.bbma.profile == "oa_sop":
+            oa = OASop(self.app)
+            sig = oa.evaluate(ctx, style)
+            self.last_reject = oa.last_reject
+            return dataclasses.replace(sig, model=self.name) if sig else None
         self.last_reject = ""
         r = ctx.at(style.base_tf)
         if r is None or r["atr"] != r["atr"]:

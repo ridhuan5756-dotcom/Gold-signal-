@@ -78,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--csv", help="replay mode: use a CSV instead of MT5"); sc.add_argument("--csv-tf", default="M5")
     sc.add_argument("--models", help="comma-separated, overrides the config")
     sc.add_argument("--styles", help="SCALPING,INTRADAY (overrides the config)")
+    sc.add_argument("--record", help="comma-separated models recorded and tracked but never sent to Telegram")
     sc.add_argument("--paper", action="store_true", help="label every Telegram signal as an unproven test")
     op = sub.add_parser("optimise", help="walk-forward re-optimisation (report only)")
     op.add_argument("--model", required=True); op.add_argument("--style", default="SCALPING")
@@ -273,11 +274,14 @@ def main(argv: list[str] | None = None) -> int:
         from gbi.reports.summary import export_csv, send_due_reports
         db = Database(cfg.db_path)
         journal_csv = Path(cfg.db_path).with_name("trades.csv")
+        record = tuple(args.record.split(",")) if args.record else ()
         scanner = Scanner(cfg, src, db, notifier, news, build_analyst(),
-                          stale_after_bars=None if args.csv else 3)
+                          stale_after_bars=None if args.csv else 3, record_only=record)
         if not news.check(pd.Timestamp.now(tz="UTC")).active:
             print("WARNING: news filter INACTIVE (no calendar) - news risk is NOT being checked", file=sys.stderr)
-        print(f"scanning {','.join(cfg.enabled_models)} / {','.join(cfg.enabled_styles)} - signal only, no orders")
+        print(f"scanning {','.join(scanner.strategies)} / {','.join(cfg.enabled_styles)} - signal only, no orders")
+        if record:
+            print(f"record only (never sent): {','.join(record)}")
         print(f"telegram: {'ON' if notifier.live else 'OFF (signals are only recorded; fill in .env)'}")
         while True:
             if service:  # a cycle stuck for 10 minutes kills the process; auto-start brings it back
