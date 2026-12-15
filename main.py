@@ -103,7 +103,20 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("telegram-test", help="send one test message")
     sub.add_parser("dashboard"); sub.add_parser("init-db")
     sm = sub.add_parser("summary"); sm.add_argument("--period", choices=["daily", "weekly"], default="daily"); sm.add_argument("--send", action="store_true")
+    fr = sub.add_parser("forward-report", help="compare A_BBMA with A_BBMA_OA from the recorder database (read-only)")
+    fr.add_argument("--db", default="data/forward_oa/gbi.db")
+    fr.add_argument("--send", action="store_true", help="send it to Telegram")
+    fr.add_argument("--env-file", help="where the Telegram token and chat id live, if not ./.env")
     args = p.parse_args(argv)
+
+    if args.cmd == "forward-report":  # before anything that could open a database for writing
+        from gbi.monitoring import forward
+        from gbi.telegram.notifier import TelegramNotifier
+        if args.env_file:
+            load_env_file(args.env_file)
+        load_env_file()
+        notifier = TelegramNotifier() if args.send else None
+        return forward.run(args.db, load_config(args.config).report_timezone, args.send, notifier)
 
     load_env_file()
     cfg = load_config(args.config)

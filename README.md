@@ -12,6 +12,7 @@ python main.py compare --data-dir data --out reports/real_xauusd_report.md
 python main.py compare --csv data/xauusd_m5.csv    # real research run (CSV: time,open,high,low,close,volume UTC)
 cp .env.example .env                               # Telegram token/chat (optional)
 python main.py scan --loop                         # live, read-only MT5 data (Windows) ; --csv for replay
+python main.py forward-report [--send]              # A_BBMA vs A_BBMA_OA from the recorder database (read-only)
 python main.py telegram-setup | telegram-test       # find your chat id, send a test message
 python main.py scan --loop --paper --models C_SMC,D_ASIA --styles SCALPING   # record-only test run
 python main.py news-update                          # download calendar, list coming US news
