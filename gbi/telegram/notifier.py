@@ -5,6 +5,7 @@ import html
 import json
 import logging
 import os
+import re
 import urllib.parse
 import urllib.request
 from typing import Callable
@@ -17,28 +18,62 @@ log = logging.getLogger("gbi.telegram")
 Sender = Callable[[str, str, str], None]
 
 
-def format_signal(s: Signal) -> str:
+_TZ_NAMES = {"UTC": "UTC", "Asia/Kuala_Lumpur": "MYT"}
+_STRIP_SCORE = re.compile(r"\s*\+\d+(\.\d+)?$")  # "...aligned +15" -> "...aligned"
+_RISKS = re.compile(r"Risks?:\s*(.+)$", re.S)
+
+
+def _clock(ts: pd.Timestamp, tz: str) -> str:
+    ts = pd.Timestamp(ts)
+    ts = ts.tz_localize("UTC") if ts.tzinfo is None else ts
+    return f"{ts.tz_convert(tz):%H:%M} {_TZ_NAMES.get(tz, tz)}"
+
+
+def _bullets(items, limit: int) -> str:
+    return "\n".join(f"• {html.escape(x)}" for x in list(items)[:limit])
+
+
+def format_signal(s: Signal, tz: str = "UTC") -> str:
+    """Short, scannable signal card: direction and levels first, a few reasons, then when it expires."""
     e = html.escape
-    nz = "\n".join(f"- {e(x)}" for x in s.reasons)
-    inv = "\n".join(f"- {e(x)}" for x in s.invalidations)
-    return (
-        "<b>GOLD BBMA INTELLIGENCE</b>\n\n"
-        f"Instrument: {e(s.instrument)}\nStyle: {s.style.value}\nDirection: <b>{s.direction.value}</b>\n"
-        f"Model: {e(s.model)}  |  Grade: {s.grade.value}\n\n"
-        f"Entry: {s.entry:.2f}\nStop Loss: {s.stop_loss:.2f}\nTP1: {s.tp1:.2f}\nTP2: {s.tp2:.2f}\nRR: 1:{s.rr:.2f}\n\n"
-        f"Timeframe: {s.timeframe.value}\nBBMA Setup: {e(s.setup)}\nHTF Bias: {e(s.htf_bias)}\n"
-        f"Market Structure: {e(s.structure_confirmation)}\nConfidence: {s.confidence:.0f}/100\n\n"
-        f"Analysis:\n{nz}\n\nInvalidation:\n{inv}\n\n"
-        f"News: {e(s.news_status)}\nExpires: {s.expires_at:%Y-%m-%d %H:%M} UTC\n"
-        f"Signal timestamp: {s.created_at:%Y-%m-%d %H:%M} UTC\nID: <code>{s.signal_id}</code>\n\n"
-        "<i>Signal only - no order is placed. You decide and execute manually.</i>")
+    buy = s.direction.value == "BUY"
+    sign = 1 if buy else -1
+    risk, to1, to2 = abs(s.entry - s.stop_loss), (s.tp1 - s.entry) * sign, (s.tp2 - s.entry) * sign
+    levels = (f"Entry  {s.entry:.2f}\nSL     {s.stop_loss:.2f}   -{risk:.2f}\n"
+              f"TP1    {s.tp1:.2f}   {to1:+.2f}\nTP2    {s.tp2:.2f}   {to2:+.2f}\nRR     1 : {s.rr:.2f}")
+    analyst = next((r for r in s.reasons if r.startswith("Analyst:")), "")
+    caution = _RISKS.search(analyst)
+    why = [x for x in [s.structure_confirmation, *s.reasons] if x and not x.startswith("Analyst:")]
+    why = list(dict.fromkeys(_STRIP_SCORE.sub("", x) for x in why))
+    news = s.news_status
+    news_line = ("📰 Berita: selamat" if "no high-impact" in news.lower() and "inactive" not in news.lower()
+                 else f"⚠️ {e(news)}")
+    parts = [
+        f"{'🟢' if buy else '🔴'} <b>{s.direction.value} {e(s.instrument)}</b>  ·  {s.timeframe.value} {s.style.value.title()}\n"
+        f"<i>{e(s.model)}  ·  Gred {s.grade.value}  ·  {s.confidence:.0f}/100</i>",
+        f"<pre>{levels}</pre>",
+        f"<b>Kenapa</b>  <i>({e(s.setup)}, HTF {e(s.htf_bias)})</i>\n{_bullets(why, 4)}",
+    ]
+    if caution:
+        parts.append(f"⚠️ {e(caution.group(1).strip())}")
+    parts += [
+        f"<b>Batal jika</b>\n{_bullets(s.invalidations, 3)}",
+        f"⏳ Sah sehingga <b>{_clock(s.expires_at, tz)}</b>   ·   signal {_clock(s.created_at, tz)}\n{news_line}",
+        f"<code>{s.signal_id[:8]}</code>   <i>Signal sahaja, tiada order dibuat.</i>",
+    ]
+    return "\n\n".join(parts)
 
 
-def format_event(signal_id: str, event: str, price: float | None, note: str, ts: pd.Timestamp) -> str:
-    icon = {"TP1": "TP1 HIT", "TP2": "TP2 HIT - CLOSED", "SL": "STOP LOSS HIT - CLOSED", "CANCELLED": "SIGNAL CANCELLED",
-            "UPDATED": "SIGNAL UPDATE", "EXPIRED": "SIGNAL EXPIRED", "TIME": "TIME EXIT"}.get(event, event)
-    p = f"\nPrice: {price:.2f}" if price is not None else ""
-    return f"<b>{icon}</b>\nID: <code>{signal_id}</code>{p}\n{html.escape(note)}\n{ts:%Y-%m-%d %H:%M} UTC"
+_EVENT_TITLES = {"TP1": "🎯 TP1 kena", "TP2": "✅ TP2 kena - tutup", "SL": "🛑 Stop loss kena - tutup",
+                 "CANCELLED": "🚫 Signal dibatalkan", "UPDATED": "✏️ Kemas kini", "EXPIRED": "⌛ Signal tamat tempoh",
+                 "TIME": "⏱ Keluar ikut masa"}
+
+
+def format_event(signal_id: str, event: str, price: float | None, note: str, ts: pd.Timestamp,
+                 tz: str = "UTC") -> str:
+    price_line = f"  ·  <b>{price:.2f}</b>" if price is not None else ""
+    return (f"<b>{_EVENT_TITLES.get(event, event)}</b>{price_line}\n{html.escape(note)}\n"
+            f"<code>{signal_id[:8]}</code>  ·  {_clock(ts, tz)}")
 
 
 def format_summary(title: str, df: pd.DataFrame) -> str:
@@ -80,7 +115,8 @@ def recent_chats(token: str) -> list[tuple[int, str]]:
 
 class TelegramNotifier:
     def __init__(self, token: str | None = None, chat_id: str | None = None, sender: Sender | None = None,
-                 banner: str = ""):
+                 banner: str = "", tz: str = "UTC"):
+        self.tz = tz  # clock shown in messages (signals themselves are timed in UTC)
         self.banner = banner  # shown above every signal, e.g. a paper-test warning
         token = token or os.environ.get("TELEGRAM_BOT_TOKEN", "")
         self.chat_id = chat_id or os.environ.get("TELEGRAM_CHAT_ID", "")
@@ -105,7 +141,7 @@ class TelegramNotifier:
 
     def signal(self, s: Signal) -> bool:
         head = f"<b>{html.escape(self.banner)}</b>\n\n" if self.banner else ""
-        return self.send(head + format_signal(s))
+        return self.send(head + format_signal(s, self.tz))
 
     def event(self, signal_id: str, event: str, price: float | None, note: str, ts: pd.Timestamp) -> bool:
-        return self.send(format_event(signal_id, event, price, note, ts))
+        return self.send(format_event(signal_id, event, price, note, ts, self.tz))
