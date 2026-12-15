@@ -5,7 +5,7 @@ XAUUSD signal and research platform: Model A (pure BBMA), Model B (BBMA + SMC co
 
 ```bash
 pip install -r requirements.txt
-python -m pytest                                   # 124 tests
+python -m pytest                                   # 128 tests
 python main.py compare --bars 40000                # SYNTHETIC demo -> reports/comparison_report.md
 python main.py export                               # MT5 history -> data/mt5_*.csv (read-only; GBI_MT5_PATH in .env picks the broker)
 python main.py compare --data-dir data --out reports/real_xauusd_report.md

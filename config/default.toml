@@ -29,6 +29,7 @@ extreme_rr_filter = false
 mhv_require_csa = false
 mhv_exit = "mid_bb"                  # mid_bb | hold_while_outside
 mhv_rr_filter = false
+unfiltered_min_rr = 1.0              # minimum RR of Extreme / MHV while their rr_filter is off (assumed)
 reentry_prereq = "either"            # csak | csm | either | both
 reentry_zone = "ma5_ma10"            # ma5_ma10 | ma5_ma10_midbb | midbb_only
 reentry_entry_candle = "second"      # first_retest | second

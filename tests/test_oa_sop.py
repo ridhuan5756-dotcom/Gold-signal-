@@ -3,17 +3,22 @@
 Unless a test says otherwise: bands 90 / 103 / 110, MA5 High/Low 101 / 99, MA10 High/Low 102 / 98, EMA50 100.
 A bar is (open, close) or a dict of the columns it changes.
 """
+import dataclasses
+
 import numpy as np
 import pandas as pd
 import pytest
 
+from gbi.backtesting import engine
 from gbi.bbma_engine.oa_sop import NAMES, detect_oa
 from gbi.config.settings import load_config
 from gbi.core import Direction, Style, Timeframe
+from gbi.risk_management.manager import RiskManager
+from gbi.signal_engine import scanner
 from gbi.signal_engine.base import resolve_style
 from gbi.signal_engine.context import MarketContext
-from gbi.signal_engine.lifecycle import TradeState, step, trade_rules
-from gbi.signal_engine.models import build_strategy
+from gbi.signal_engine.lifecycle import TradeState, open_trade, step, trade_rules
+from gbi.signal_engine.models import build_strategy, model_a_oa
 from gbi.signal_engine.scanner import Scanner
 from tests.test_scanner_e2e import Replay
 
@@ -263,11 +268,60 @@ def test_stop_still_wins_on_a_moving_target_trade(cfg):
 
 def test_rr_filter_and_exit_rule_come_from_the_setup_name(cfg):
     assert trade_rules("EXTREME", cfg) == ("", cfg.risk.min_rr)  # repo_v1 untouched
-    assert trade_rules("OA-EXTREME", cfg) == ("opp_ma5_touch", 0.0)
-    assert trade_rules("BBMA-OA-MHV+SMC", cfg) == ("mid_bb", 0.0)
+    assert trade_rules("OA-EXTREME", cfg) == ("opp_ma5_touch", 1.0)
+    assert trade_rules("BBMA-OA-MHV+SMC", cfg) == ("mid_bb", 1.0)
     assert trade_rules("OA-REENTRY", cfg) == ("", cfg.risk.min_rr)
     strict = load_config("config/default.toml", {"bbma": {"oa": {"extreme_rr_filter": True}}})
     assert trade_rules("OA-MAGIC-EXTREME", strict) == ("opp_ma5_touch", strict.risk.min_rr)
+
+
+class FixedRow:
+    """Just enough of a context row to build one signal: every window repeats the current value."""
+    close_time = pd.Timestamp("2026-01-05 10:05", tz="UTC")
+
+    def __init__(self, values):
+        self.values = values
+
+    def __getitem__(self, key):
+        return self.values[key]
+
+    def window(self, key, n):
+        return np.array([self.values[key]] * n)
+
+
+@pytest.mark.parametrize("setup,target,magic", [("extreme", "ma5l", False), ("extreme", "ma5l", True),
+                                                 ("mhv", "bb_mid", False)])
+def test_extreme_and_mhv_need_rr_1_while_their_filter_is_off(setup, target, magic, cfg, monkeypatch):
+    strategy = build_strategy("A_BBMA_OA", cfg)
+    monkeypatch.setattr(strategy, "_direction", lambda *a: (True, 20, "aligned"))
+    style = resolve_style(cfg, Style.SCALPING)
+    # SELL at 100, highest high 104: the stop sits 0.25 ATR above it
+    risk = 104.0 + cfg.levels.sl_atr_buffer * 2.0 - 100.0
+
+    def build(rr):
+        values = dict(close=100.0, high=104.0, low=99.5, atr=2.0, ma5h=101.0, ma10h=102.0, ma5l=99.0, ma10l=98.0,
+                      bb_up=110.0, bb_mid=97.0, bb_lo=80.0, atr_ratio=1.0, er=0.3, bb_mid_slope=0.0,
+                      oa_stop_sell=np.nan, oa_magic_extreme_sell=magic, oa_zzl_sell=False, oa_reentry_midbb_sell=False)
+        values[target] = 100.0 - rr * risk
+        ctx = type("Ctx", (), {"instrument": "XAUUSD"})()
+        return strategy._build(ctx, style, FixedRow(values), Direction.SELL, setup)
+
+    assert build(0.9) is None and "RR 0.90 below minimum 1.00" in strategy.last_reject
+    sig = build(1.0)
+    assert sig is not None and sig.rr == pytest.approx(1.0)
+
+    # the same floor in the risk check and at the fill (live scanner and backtest both use these)
+    _, floor = trade_rules(sig.setup, cfg)
+    free = dataclasses.replace(cfg.costs, spread=0.0, slippage=0.0)
+    for rr, ok in ((0.9, False), (1.0, True)):
+        dec = RiskManager(cfg.risk).check(dataclasses.replace(sig, rr=rr), sig.created_at, None, None, None, floor)
+        assert dec.allowed is ok
+        fill = open_trade(Direction.SELL, 100.0, sig.stop_loss, sig.tp1, 100.0 - rr * risk, free, floor)
+        assert (fill is not None) is ok
+
+
+def test_scanner_backtest_and_model_share_trade_rules():
+    assert engine.trade_rules is scanner.trade_rules is model_a_oa.trade_rules is trade_rules
 
 
 # ---------------------------------------------------------------- strategy, config, scanner

@@ -93,7 +93,8 @@ is a price touch, as in any trade.) Source keys S1-S12 are listed at the end. **
 **Extreme** - Extreme, then reverse, then retest; entry on the retest candle, once per run of extreme candles.
 A close outside the band (momentum) cancels whatever is waiting (D; **A** that "active" means this).
 `extreme_tp`: `opp_ma5_touch` (default, S3) | `opp_ma5_ma10` (TP1 MA5, final MA10) | `mid_bb_cap` (MA10, at most mid BB,
-S2/S4). `extreme_rr_filter` (default off): the documented TP rarely gives 2R (D that TP is mandatory).
+S2/S4). `extreme_rr_filter` (default off): the documented TP rarely gives 2R (D that TP is mandatory). While it is off the
+setup still needs `unfiltered_min_rr` (1.0): **A**, not from the SOP.
 
 **MHV** - after an Extreme, a *new* push that does not close outside the band, then reverse, then retest, all within
 `mhv_window` (10) candles of the last Extreme candle (D core). "New push" = price first closed below the reverse
@@ -101,6 +102,12 @@ candle's close, then a bullish candle closed at least `mhv_push_frac` (0.5) of t
 `mhv_require_csa` (default false; S2 vs S1): wait for a CSA, then a retest.
 `mhv_exit`: `mid_bb` (default, S7) | `hold_while_outside` (aim for the far band; while candles close outside it keep
 holding, leave at the first close back inside; S4). `mhv_rr_filter` (default off, **A**).
+While it is off the setup still needs `unfiltered_min_rr` (1.0): **A**, not from the SOP.
+
+**Minimum RR for Extreme and MHV** (`unfiltered_min_rr = 1.0`, **A**) - measured to the final target
+(`hold_while_outside`: the far band). It is checked on the signal and again at the next-bar fill after spread and
+slippage, so a signal at exactly 1.0 can be cancelled as "entry missed". The live scanner and the backtest share
+`trade_rules()`.
 
 **Reentry** - trend-side entry on a pullback into the MA5/MA10 High zone (S1-S4, S6, S8).
 - `reentry_prereq`: `csak` | `csm` | `either` (default) | `both`, within `reentry_window` (30) candles (S3 vs S4/S8).

@@ -33,6 +33,7 @@ class OASopConfig:
     mhv_require_csa: bool = False
     mhv_exit: str = "mid_bb"
     mhv_rr_filter: bool = False
+    unfiltered_min_rr: float = 1.0  # minimum RR of Extreme / MHV while their rr_filter is off
     reentry_prereq: str = "either"
     reentry_zone: str = "ma5_ma10"
     reentry_entry_candle: str = "second"

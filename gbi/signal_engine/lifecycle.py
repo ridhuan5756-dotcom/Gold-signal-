@@ -88,9 +88,9 @@ def trade_rules(setup: str, app: AppConfig) -> tuple[str, float]:
     """(exit rule, minimum RR) of a signal, from its setup name. "" = fixed stop and targets."""
     o = app.bbma.oa
     if "OA-EXTREME" in setup or "OA-MAGIC-EXTREME" in setup:
-        return o.extreme_tp, app.risk.min_rr if o.extreme_rr_filter else 0.0
+        return o.extreme_tp, app.risk.min_rr if o.extreme_rr_filter else o.unfiltered_min_rr
     if "OA-MHV" in setup:
-        return o.mhv_exit, app.risk.min_rr if o.mhv_rr_filter else 0.0
+        return o.mhv_exit, app.risk.min_rr if o.mhv_rr_filter else o.unfiltered_min_rr
     return "", app.risk.min_rr
 
 
