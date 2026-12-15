@@ -6,7 +6,6 @@
 | `live-parity-real-data` | the official line: live-parity fixes, MT5, Telegram, auto-start, plus everything ported from `main` (signal revisions, regime walk-forward, research job, historical news and spread) and the short Telegram card |
 | `telegram-format` | same code as `live-parity-real-data`; the scanner folder is checked out on it |
 | `oa-sop-variant` | PR #10, merged into `live-parity-real-data` on 2026-12-15 (merge commit `0728a80`): A_BBMA_OA profile, the record-only forward recorder and the weekly forward report. The branch is kept only because the recorder and report folders were checked out from it; its code is already in the official line |
-| `wip-model-g` | unreviewed work in progress: Model G (BBMA re-entry) and the BBMA strategy discovery research. Not tested as a whole, not running |
 | `main` | older line (PRs #1-#9); everything useful was ported. Do not start work from it |
 
 ## Hard rules
@@ -47,4 +46,4 @@ recorded from commit 9bf72b8; `tests/test_live_parity.py` guards the live-versus
 3. Done: PR #10 approved and merged. Nothing needs moving.
 4. Choose the final strategy from forward evidence: at least 30 closed trades per style first. The weekly report shows
    the count.
-5. Decide what to do with `wip-model-g`.
+5. Done: `wip-model-g` deleted 2026-12-15 (Model G was picked by searching the real data already used, so no evidence; not Oma Ally rules).
