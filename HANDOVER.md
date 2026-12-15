@@ -42,7 +42,7 @@ No model is recommended (`reports/real_xauusd_6models.md`). Re-optimising did no
 recorded from commit 9bf72b8; `tests/test_live_parity.py` guards the live-versus-backtest rules.
 
 ## Open items for the owner
-1. BBMA variant (`docs/BBMA_RULES.md`): decided 2026-12-15 to keep recording both `repo_v1` (A_BBMA) and `oa_sop` (A_BBMA_OA) and choose later from forward evidence (see item 4). Nothing changes until then.
+1. BBMA variant (`docs/BBMA_RULES.md`): the owner follows the Oma Ally BBMA (said 2026-12-15), so `oa_sop` (model `A_BBMA_OA`) is the intended variant. The recorder keeps recording both `A_BBMA` (repo_v1) and `A_BBMA_OA` for comparison; nothing is promoted to Telegram signals until forward evidence (item 4).
 2. Calendar feed: decided 2026-12-15 to keep the unofficial ForexFactory weekly feed and the 30 min before / 30 min after blackout. The MetaTrader5 Python API has no calendar functions; an MQL5 export script was offered and declined for now. The 30 min window is an estimate, not tuned: review it once forward data exists.
 3. Done: PR #10 approved and merged. Nothing needs moving.
 4. Choose the final strategy from forward evidence: at least 30 closed trades per style first. The weekly report shows
