@@ -16,8 +16,8 @@
 ## V3 - research
 - [x] Train/val/test with purging, walk-forward windows, comparison report, optimiser harness, promotion gate
 - [x] Walk-forward re-optimisation loop (`optimise`, report only)
-- [ ] Regime-conditional parameter sets
+- [x] Regime-conditional parameter sets (`optimise --by-regime`, report only)
 - [x] Live-vs-backtest drift monitor (`drift`, and in the weekly report)
 - [x] Scanner auto-start (Windows scheduled task, `scripts/autostart.ps1`) with Telegram health alerts
-- [ ] Scheduled research job
+- [x] Repeatable research job (`research`, docs/OPERATIONS.md); not scheduled
 ## Later: PostgreSQL, web dashboard, TP-management variants (BE after TP1 / Zero Loss), Model variants per BBMA teacher.

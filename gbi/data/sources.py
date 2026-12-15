@@ -29,10 +29,12 @@ def validate_ohlcv(df: pd.DataFrame) -> pd.DataFrame:
 def resample_ohlcv(df: pd.DataFrame, tf: Timeframe) -> pd.DataFrame:
     """Aggregate to a higher timeframe, dropping incomplete trailing/leading buckets."""
     rule = f"{tf.minutes}min"
-    agg = df.resample(rule, label="left", closed="left").agg(
-        {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"})
+    how = {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}
+    if "spread" in df.columns:
+        how["spread"] = "mean"
+    agg = df.resample(rule, label="left", closed="left").agg(how)
     base_minutes = int(df.index.to_series().diff().dropna().dt.total_seconds().median() // 60)
-    agg = agg.dropna()  # buckets with no trading at all
+    agg = agg.dropna(subset=OHLCV)  # buckets with no trading at all (a missing spread keeps its bar)
     if len(agg) and df.index[0] > agg.index[0]:  # leading bucket started before the data
         agg = agg.iloc[1:]
     if len(agg) and df.index[-1] < agg.index[-1] + tf.delta - pd.Timedelta(minutes=base_minutes):  # still forming
@@ -62,9 +64,11 @@ class DataSource(ABC):
 class CSVSource(DataSource):
     """CSV export with columns time,open,high,low,close,volume (UTC). Resamples to higher TFs."""
 
-    def __init__(self, path: str | Path, base_tf: Timeframe):
+    def __init__(self, path: str | Path, base_tf: Timeframe, spread_point: float = 1.0):
         df = pd.read_csv(path)
         df["time"] = pd.to_datetime(df["time"], utc=True)
+        if "spread" in df.columns:  # price units as `export` writes them; raw MT5 points need spread_point
+            df["spread"] = pd.to_numeric(df["spread"], errors="coerce") * spread_point
         self.base_tf = base_tf
         self.df = validate_ohlcv(df.set_index("time").sort_index())
 

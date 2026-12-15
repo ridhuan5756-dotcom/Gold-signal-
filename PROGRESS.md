@@ -45,3 +45,9 @@ edge: C_SMC scalping +0.007R (configured -0.064R); D_ASIA -0.086R (configured -0
 **Bug fixed:** the daily report crashed (`KeyError: side`) and retried every 30 s while no signal had ever been recorded.
 **Auto-start and alerts:** scheduled task `GoldSignalScanner` registered with owner approval; health alerts added.
 **Open:** BBMA variant (owner asked for research and a settings search).
+
+## Session 5 - reconcile with `main`
+**Ported:** manual `update` with revisions, regime-conditional walk-forward, `research` job, grade calibration,
+historical news for backtests, spread unit option for CSV files, HANDOVER.md and two docs.
+**Kept from the live line:** walk-forward selection rule, drift verdicts, per-bar spread model, news relevance rules.
+repo_v1 signals and trades are unchanged (golden test). Nothing was tuned on real data.

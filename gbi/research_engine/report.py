@@ -18,6 +18,8 @@ def render_markdown(c: Comparison, synthetic: bool) -> str:
     if synthetic:
         L += ["> **SYNTHETIC DATA.** This run exercises the pipeline only. Nothing here is evidence about real XAUUSD.", ""]
     L += [f"- Data: {c.data_label}",
+          f"- Spread model: {c.spread_label}",
+          f"- News filter in backtest: {c.news_label}",
           "- Identical data, spread/slippage, risk rules and split for every model. Trades straddling segment borders are purged.",
           "- Statistics in R (1R = initial risk). Verdicts use the OOS segment only, Bonferroni-adjusted across all model x style cells.", ""]
     for style in dict.fromkeys(x.style for x in c.cells):
