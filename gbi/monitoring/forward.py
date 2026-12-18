@@ -15,7 +15,7 @@ import pandas as pd
 from gbi.backtesting.metrics import compute_metrics
 from gbi.core import Style
 
-MODELS = ("A_BBMA", "A_BBMA_OA", "H_DONCHIAN", "I_LDN_NY")  # the two BBMA profiles first, then the candidates
+MODELS = ("A_BBMA", "A_BBMA_OA", "H_DONCHIAN", "I_LDN_NY", "J_MOMENTUM", "K_PYRAMID")  # BBMA profiles first, then the candidates
 MIN_TRADES = 30  # below this a comparison says nothing
 SILENT_AFTER = pd.Timedelta(minutes=15)
 LABEL = "PAPER TEST - signal sahaja, tiada order. Bukan bukti untung."

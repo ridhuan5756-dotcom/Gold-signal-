@@ -14,4 +14,4 @@ if (Test-Path $EnvFile) {
 }
 New-Item -ItemType Directory -Force $DataDir | Out-Null
 $env:GBI_DB_PATH = Join-Path $DataDir "gbi.db"
-python -u main.py scan --loop --paper --interval 60 --models A_BBMA_OA --record A_BBMA,A_BBMA_OA,H_DONCHIAN,I_LDN_NY
+python -u main.py scan --loop --paper --interval 60 --models A_BBMA_OA --record A_BBMA,A_BBMA_OA,H_DONCHIAN,I_LDN_NY,J_MOMENTUM,K_PYRAMID
