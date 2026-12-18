@@ -32,6 +32,7 @@ No model is recommended (`reports/real_xauusd_6models.md`). Re-optimising did no
 - A running task keeps using the code in its folder until it is restarted. Do not switch branches under it without
   stopping it first.
 - PR #12 (record-only models `H_DONCHIAN` and `I_LDN_NY`, decision D32) was merged on 2026-12-15 by owner approval. The recorder was then stopped, switched to `781761e` and its task re-registered with `--record A_BBMA,A_BBMA_OA,H_DONCHIAN,I_LDN_NY` (database backed up first, no signals lost); the report folder was switched to the same commit. Later changes still need a stop, switch and restart (and `scripts/autostart_recorder.ps1` if the arguments change).
+- Branch `record-only-scalp-models` (decision D33) adds record-only `J_MOMENTUM` and `K_PYRAMID` (M5). Not merged and not recording yet: after the owner approves the merge, the recorder needs a stop, a switch to the merged commit and a re-registration (`scripts/autostart_recorder.ps1` already lists the six models), and the weekly report folder the same switch.
 - MT5 is read for market data only. Its server clock is NY+7. A large history export can stall the terminal.
 - The scanner folder is clean: the old untracked Model G / research files were deleted on 2026-12-15 (branch `wip-model-g` was deleted too).
 
