@@ -24,16 +24,15 @@ No model is recommended (`reports/real_xauusd_6models.md`). Re-optimising did no
 | Task | Folder | Code | Does |
 |---|---|---|---|
 | `GoldSignalScanner` | `C:\AI SIGNAL\Gold-signal-` | branch `live-parity-real-data` (moved from the old `telegram-format` branch, now deleted, on 2026-12-16 at the owner's request; database backed up first, restarted with the same arguments) | C_SMC and D_ASIA scalping, paper, Telegram |
-| `GoldSignalRecorder` | `C:\AI SIGNAL\Gold-signal-forward` | commit `781761e` (merge of PR #12, official line) | records A_BBMA, A_BBMA_OA, H_DONCHIAN and I_LDN_NY, no Telegram signals |
-| `GoldSignalWeeklyReport` | `C:\AI SIGNAL\Gold-signal-report` | commit `781761e` (merge of PR #12, official line) | Sunday 18:00 Malaysia: weekly forward report for the four recorded models to Telegram |
+| `GoldSignalRecorder` | `C:\AI SIGNAL\Gold-signal-forward` | commit `b2022e3` (merge of PR #13, official line) | records A_BBMA, A_BBMA_OA, H_DONCHIAN, I_LDN_NY, J_MOMENTUM and K_PYRAMID, no Telegram signals |
+| `GoldSignalWeeklyReport` | `C:\AI SIGNAL\Gold-signal-report` | commit `b2022e3` (merge of PR #13, official line) | Sunday 18:00 Malaysia: weekly forward report for the six recorded models to Telegram |
 
 - `scripts/autostart.ps1` registers the scanner task. The scanner task has a 5-minute time trigger: disable the task
   before stopping it, or it restarts under you.
 - A running task keeps using the code in its folder until it is restarted. Do not switch branches under it without
   stopping it first.
 - PR #12 (record-only models `H_DONCHIAN` and `I_LDN_NY`, decision D32) was merged on 2026-12-15 by owner approval. The recorder was then stopped, switched to `781761e` and its task re-registered with `--record A_BBMA,A_BBMA_OA,H_DONCHIAN,I_LDN_NY` (database backed up first, no signals lost); the report folder was switched to the same commit. Later changes still need a stop, switch and restart (and `scripts/autostart_recorder.ps1` if the arguments change).
-- Branch `record-only-scalp-models` (decision D33) adds record-only `J_MOMENTUM` and `K_PYRAMID` (M5). Not merged and not recording yet: after the owner approves the merge, the recorder needs a stop, a switch to the merged commit and a re-registration (`scripts/autostart_recorder.ps1` already lists the six models), and the weekly report folder the same switch.
-- MT5 is read for market data only. Its server clock is NY+7. A large history export can stall the terminal.
+- PR #13 (record-only `J_MOMENTUM` and `K_PYRAMID`, M5, decision D33) was merged on 2026-12-18 by owner approval. The recorder was stopped (database backed up first as `data\forward_oa\gbi.backup-20261218-pre-JK.db`), switched to `b2022e3` and its task re-registered with `--record A_BBMA,A_BBMA_OA,H_DONCHIAN,I_LDN_NY,J_MOMENTUM,K_PYRAMID`; the report folder was switched to the same commit. Judge J and K on forward data only: at least 30 closed trades each, no tuning, no auto-promotion. Later changes still need a stop, switch and restart.
 - The scanner folder is clean: the old untracked Model G / research files were deleted on 2026-12-15 (branch `wip-model-g` was deleted too).
 
 ## Before changing signal logic
